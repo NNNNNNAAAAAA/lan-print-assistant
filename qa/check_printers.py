@@ -106,10 +106,14 @@ def main():
             approve()
             find("页码（留空打印全部）",True)
             field(0,"2")
-            tap(find("黑白",True))
-            tap(find("彩色"))
-            tap(find("单面",True))
-            tap(find("双面 · 长边翻转"))
+            # Saved color and duplex choices persist between emulator runs.
+            find("确认并打印",True)
+            if not any(n.get("text")=="彩色" for n in nodes()):
+                tap(find("黑白"))
+                tap(find("彩色"))
+            if not any(n.get("text")=="双面 · 长边翻转" for n in nodes()):
+                tap(find("单面"))
+                tap(find("双面 · 长边翻转"))
             screen("settings-ipp")
             tap(find("确认并打印",True))
             ui = nodes()
