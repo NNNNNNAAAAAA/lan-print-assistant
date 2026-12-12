@@ -1,0 +1,86 @@
+{
+  "collected_on": "2026-12-12",
+  "engine": {
+    "supplier_version_label": "LibreOffice 26.8",
+    "buildid": "609b3d97aa985b06d32e9871d61530b3e6c308e7",
+    "buildid_evidence": "assets/program/versionrc",
+    "source": "https://github.com/LibreOffice/core/tree/609b3d97aa985b06d32e9871d61530b3e6c308e7",
+    "full_upstream_notices": "https://raw.githubusercontent.com/LibreOffice/core/609b3d97aa985b06d32e9871d61530b3e6c308e7/readlicense_oo/license/license.xml",
+    "source_copying": "https://raw.githubusercontent.com/LibreOffice/core/609b3d97aa985b06d32e9871d61530b3e6c308e7/COPYING"
+  },
+  "resource_supplier": {
+    "project": "https://github.com/qscr/libre_office_kit_converter_plugin",
+    "plugin_commit": "236d17822430d0d3d1ada15ee038eb5128efe0ec",
+    "release_tag": "v0.0.1",
+    "archive_url": "https://github.com/qscr/libre_office_kit_converter_plugin/releases/download/v0.0.1/android_lok.tar.gz",
+    "archive_bytes": 227263768,
+    "archive_sha256": "7491b8de5ed3a9b5c01d7812fe869612559342bd6c5355a219666f30ac3a1f4e",
+    "plugin_license": "MIT; original LibreOffice Java wrappers retain MPL-2.0"
+  },
+  "application_modification": {
+    "date": "2026-12-12",
+    "file": "org/libreoffice/kit/LibreOfficeKit.java",
+    "description": "Android bootstrap adapted to initialization from a private app process through a non-exported service; not an upstream LibreOffice change."
+  },
+  "additional_license_sources": {
+    "LiberationSansNarrow-License.txt": "https://raw.githubusercontent.com/liberationfonts/liberation-sans-narrow/main/License.txt",
+    "LLVM-libcxx-LICENSE.txt": "https://raw.githubusercontent.com/llvm/llvm-project/main/libcxx/LICENSE.TXT",
+    "OpenSymbol-source-header.txt": "https://raw.githubusercontent.com/LibreOffice/core/609b3d97aa985b06d32e9871d61530b3e6c308e7/extras/source/truetype/symbol/OpenSymbol.sfd (HTTP byte range 0-4095)"
+  },
+  "notes": [
+    "MPL/OFL/Apache/GPL2 text copies are extracted without translation from the full, commit-pinned upstream XHTML; LibreOffice-LICENSE.html retains the full original file.",
+    "Upstream license XML includes all optional-component declarations and is a superset, not a claim that every optional library is present.",
+    "libc++ and Liberation Sans Narrow upstream license files were retrieved from their published main branches, while font identity/version is independently recorded from bundled font metadata.",
+    "The supplier binary build configuration and reproducibility have not been independently established by this license inventory."
+  ],
+  "packaged_notice_files": {
+    "Apache-2.0.txt": {
+      "bytes": 10806,
+      "sha256": "5001f7cd0e215fe46316d210e61e2c21e33a0ba22fd1a8e487c0dd3b98e8882a"
+    },
+    "BUNDLED_FONTS.json": {
+      "bytes": 16431,
+      "sha256": "9aee13b6ab73ef45e8df7a243744b47b63076cabd5d5005197239aeb16d2dc1a"
+    },
+    "GPL-2.0.txt": {
+      "bytes": 19066,
+      "sha256": "f6a1409154e576601b8e281156b3ccda198b25235223949679262a8daa95c1e9"
+    },
+    "LiberationSansNarrow-License.txt": {
+      "bytes": 4012,
+      "sha256": "c40dd6adebad817defd68c7edad151d9c13d2ac3b4e1790ce2b727b024438b6d"
+    },
+    "LibreOffice-COPYING.txt": {
+      "bytes": 35147,
+      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+    },
+    "LibreOffice-LICENSE.html": {
+      "bytes": 604589,
+      "sha256": "f51d987dbb0c3c490cd57583d2aeae10d9ff338303ffece470ddfec4770905f7"
+    },
+    "LLVM-libcxx-LICENSE.txt": {
+      "bytes": 16703,
+      "sha256": "539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b"
+    },
+    "MPL-2.0.txt": {
+      "bytes": 16158,
+      "sha256": "b8ec17c1638ad1193c08d1a1eb8bb8e826637d6d853efe4f361f6c4b40bf99f5"
+    },
+    "NOTICE.txt": {
+      "bytes": 6527,
+      "sha256": "8212f7bae0ae6c0276772a4e88c3dac5c52c1114a39fc5a114a9eb39394f7141"
+    },
+    "OFL-1.1.txt": {
+      "bytes": 4182,
+      "sha256": "4b1fe7219dbf6a57cc9951d7ebb8561c25edd7e27ecfef2a358779096c8d4ff7"
+    },
+    "OpenSymbol-source-header.txt": {
+      "bytes": 4096,
+      "sha256": "7f31f363cf7675cf5c720dea0972dfbbc6bdaf7ea44da60cff3d181ba2550620"
+    },
+    "qscr-plugin-MIT.txt": {
+      "bytes": 1090,
+      "sha256": "dc41e50812676e699091014bfc415f262ba49278b9b817ff154a775b23b6a506"
+    }
+  }
+}

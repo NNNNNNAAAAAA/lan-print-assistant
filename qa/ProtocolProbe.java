@@ -1,0 +1,412 @@
+package cn.lanprint.assistant;
+
+import android.app.Instrumentation;
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.pdf.PdfDocument;
+import android.net.nsd.NsdManager;
+import android.net.nsd.NsdServiceInfo;
+import android.os.Bundle;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/** Debug-only instrumentation, compiled separately from the shipping app. Synthetic input only. */
+public class ProtocolProbe extends Instrumentation {
+    private static final String LOCAL = "127.0.0.1";
+    private File dir, pdf;
+    private PrintOptions options;
+    private Context context;
+    private boolean testNsd;
+
+    @Override public void onCreate(Bundle args) {
+        super.onCreate(args);
+        testNsd = "true".equals(args.getString("nsd"));
+        start();
+    }
+
+    private static void require(boolean ok, String reason) {
+        if (!ok) throw new AssertionError(reason);
+    }
+
+    @Override public void onStart() {
+        Bundle report = new Bundle();
+        try {
+            context = getTargetContext();
+            dir = new File(context.getCacheDir(),"protocol-qa");
+            dir.mkdirs();
+            options = new PrintOptions(context.getSharedPreferences("probe",Context.MODE_PRIVATE));
+            if (testNsd) {
+                exerciseNsd();
+                report.putString("result","PASS NSD");
+            } else {
+                pdf = sample();
+                catalogue();
+                releases();
+                ipp();
+                lpd();
+                raw();
+                report.putString("result","PASS protocols");
+            }
+            finish(-1,report);
+        } catch (Throwable t) {
+            report.putString("failure",android.util.Log.getStackTraceString(t));
+            finish(0,report);
+        }
+    }
+
+    private File sample() throws Exception {
+        File src = new File(dir,"sample.pdf");
+        PdfDocument doc = new PdfDocument();
+        Paint paint = new Paint();
+        try (FileOutputStream stream = new FileOutputStream(src)) {
+            int i=0;
+            for (int color : new int[]{Color.RED,Color.GREEN,Color.BLUE}) {
+                PdfDocument.Page page=doc.startPage(new PdfDocument.PageInfo.Builder(595,842,++i).create());
+                paint.setColor(color);
+                page.getCanvas().drawRect(80,100,515,735,paint);
+                paint.setColor(Color.BLACK);
+                page.getCanvas().drawRect(80,70,130,100,paint);
+                doc.finishPage(page);
+            }
+            doc.writeTo(stream);
+        } finally { doc.close(); }
+        return src;
+    }
+
+    private void catalogue() throws Exception {
+        Map<String,String> txt = new HashMap<>();
+        txt.put("ty","QA Printer"); txt.put("rp","custom/queue");
+        for (String t : new String[]{"_ipp._tcp.","_ipps._tcp."}) {
+            Printer p = PrinterSearch.advertised(t,"Device",LOCAL,631,txt);
+            require(p.isIpp() && p.path.equals("/custom/queue") && !p.usable(),"queue");
+        }
+        txt.put("rp","print");
+        txt.put("pdl","application/pdf, application/vnd.hp-pclxl");
+        Printer p = PrinterSearch.advertised("_pdl-datastream._tcp.","Device",LOCAL,9100,txt);
+        require(Printer.PCL6.equals(p.format) && Printer.load(p.json()).key().equals(p.key()),"saved PCL6");
+        require(PrinterSearch.advertised("_printer._tcp","Device",LOCAL,515,txt).path.equals("print"),"LPD name");
+        require(!PrinterSearch.advertised("_pdl-datastream._tcp","Unknown",LOCAL,9100,
+                Collections.emptyMap()).usable(),"unknown language");
+        require(!PrinterSearch.local(InetAddress.getByName(LOCAL)),"loopback advertisement rejected");
+        for (String bad : new String[]{"ipp://example@printer.local/","ipp://printer.local:9100/",
+                "ipp://printer.local/%0d%0a","ipps://printer.local/../print","ipp://p.local:65536/"}) {
+            try { Printer.parseIpp(bad); throw new AssertionError("Invalid address accepted"); } catch (IllegalArgumentException expected) { }
+        }
+        for (String invalid : new String[]{"HTTP/1.1 302 Found\r\nLocation: http://example.invalid/\r\n\r\n",
+                "HTTP/1.1 200 OK\r\nContent-Type: application/ipp\r\nContent-Length: 1073741824\r\n\r\n",
+                "HTTP/1.1 200 OK\r\nContent-Type: application/ipp\r\nContent-Length: 5\r\n\r\n123"}) {
+            try { IppClient.response(new ByteArrayInputStream(invalid.getBytes())); throw new AssertionError("invalid HTTP"); }
+            catch (java.io.IOException expected) { }
+        }
+        require(Arrays.equals(DirectPrinter.parsePages("3,1-2,1",3),new int[]{0,1,2}),"page set");
+        try { DirectPrinter.parsePages("4",3); throw new AssertionError("page overflow"); }
+        catch (IllegalArgumentException expected) { }
+        try { TextDocument.decode(new byte[]{1,0,1}); throw new AssertionError("binary text"); }
+        catch (java.io.IOException expected) { }
+    }
+
+    private void releases() throws Exception {
+        String digest = "sha256:" + new String(new char[64]).replace('\0','a');
+        JSONObject mobile = new JSONObject().put("name","LAN-Print-Assistant-0.4.0-mobile.apk")
+                .put("state","uploaded").put("digest",digest).put("size",2048).put("id",9);
+        JSONObject compact = new JSONObject(mobile.toString()).put("id",10).put("name","LAN-Print-Assistant-0.4.0-arm64.apk");
+        JSONArray assets = new JSONArray().put(mobile);
+        JSONObject release = new JSONObject().put("draft",false).put("prerelease",false).put("tag_name","v0.4.0").put("assets",assets);
+        require(GitHubReleases.parseRelease(release,true).assetId == 9,"fallback");
+        assets.put(compact);
+        require(GitHubReleases.parseRelease(release,true).assetId == 10,"compact preference");
+        require(GitHubReleases.parseRelease(release,false).assetId == 9,"mobile preference");
+        require(!GitHubReleases.parseRelease(release).newerThan("0.4.0"),"same version");
+        require(GitHubReleases.parseRelease(release).newerThan("0.3.0"),"upgrade");
+        compact.put("digest","invalid");
+        try { GitHubReleases.parseRelease(release,true); throw new AssertionError("invalid hash"); }
+        catch (GitHubReleases.UpdateException expected) { }
+        compact.put("digest",digest);
+        assets.put(compact);
+        try { GitHubReleases.parseRelease(release,true); throw new AssertionError("duplicate"); }
+        catch (GitHubReleases.UpdateException expected) { }
+    }
+
+    private void ipp() throws Exception {
+        for (String format : new String[]{Printer.PDF,Printer.PWG,Printer.URF,Printer.JPEG,Printer.PCL5,Printer.PCL6,Printer.PS}) {
+            try (Fake printer = new Fake(format,"ok",false)) {
+                boolean jpeg = Printer.JPEG.equals(format);
+                String range = jpeg ? "2" : "1,3";
+                Printer target = printer.identify();
+                require(printer.jobs == 0 && target.color()==(!target.isPcl()&&!format.equals(Printer.PS))
+                        && target.paper(0) && !target.paper(1) && target.side(1),"capabilities " + format);
+                DirectPrinter.Result result = PrintRoute.print(pdf,target,options,range,2,"A4","long-edge",target.color(),m->{});
+                require(result.state.equals("submitted_unconfirmed") && result.message.contains("123"),"submission " + format);
+                require(printer.jobs == 1 && printer.queries == 2,"query vs print");
+                require(printer.last != null && printer.last.length > 200 && printer.problem == null,"data");
+                if (Printer.PS.equals(format)) require(printer.last[0]=='%',"IPP PostScript must not include PJL");
+                Files.write(new File(dir,"job-"+Printer.language(format).replaceAll("[^A-Za-z0-9]","")+".bin").toPath(),printer.last);
+            }
+        }
+        for (String action : new String[]{"lost","reject","swap","wrong-id","stopped","cancel","full","mono","binary"}) {
+            String format = action.equals("binary") ? Printer.PWG : Printer.PDF;
+            try (Fake printer = new Fake(format,action,false)) {
+                Printer target = printer.identify();
+                if (action.equals("stopped")) { require(!target.usable(),"offline advertised"); continue; }
+                try {
+                    DirectPrinter.Result result = PrintRoute.print(pdf,target,options,"",2,"A4","long-edge",
+                            !action.equals("mono")&&!action.equals("binary"),msg->{
+                                if (action.equals("cancel")) throw new java.util.concurrent.CancellationException();
+                            });
+                    if ("lost".equals(action) || "wrong-id".equals(action))
+                        require(result.state.equals("result_unknown"),"unsafe retry");
+                    else if ("reject".equals(action)) require(result.state.equals("rejected"),"rejection");
+                    else if ("binary".equals(action)) Files.write(new File(dir,"mono.pwg").toPath(),printer.last);
+                    else require(Arrays.equals(printer.last,Files.readAllBytes(pdf.toPath())),"unchanged complete content");
+                    require(printer.jobs == 1,"one submission");
+                } catch (Exception e) {
+                    if (!"swap".equals(action) && !"cancel".equals(action)) throw e;
+                    require(printer.jobs == 0,"changed/canceled target");
+                }
+            }
+        }
+    }
+
+    private void raw() throws Exception {
+        for (String format : Printer.RAW_FORMATS) {
+            try (ServerSocket server = new ServerSocket(0,1,InetAddress.getByName(LOCAL))) {
+                Printer p = new Printer(Printer.RAW,LOCAL,server.getLocalPort(),"","raw","",format,null,"");
+                File output = new File(dir,Printer.PS.equals(format)?"raw.ps":Printer.PCL5.equals(format)?"raw5.pcl":"raw6.pcl");
+                Thread thread = new Thread(() -> {
+                    try (Socket s=server.accept()) { Files.copy(s.getInputStream(),output.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING); }
+                    catch (Exception e) { throw new RuntimeException(e); }
+                });
+                thread.start();
+                DirectPrinter.Result result=PrintRoute.print(pdf,p,options,"2",2,"A4","long-edge",false,msg->{});
+                thread.join(5000);
+                require(result.state.equals("submitted_unconfirmed")&&output.length()>5000,"raw " + format);
+            }
+        }
+    }
+
+    private void lpd() throws Exception {
+        try (ServerSocket server = new ServerSocket(0,1,InetAddress.getByName(LOCAL))) {
+            Printer p = new Printer(Printer.LPD,LOCAL,server.getLocalPort(),"queue","LPD","",Printer.PCL5,null,"");
+            AtomicInteger jobs = new AtomicInteger();
+            Thread thread = new Thread(() -> {
+                try (Socket s=server.accept()) {
+                    InputStream in = s.getInputStream();
+                    OutputStream out = s.getOutputStream();
+                    require(readLine(in).equals("\002queue"),"queue");
+                    out.write(0);
+                    for (int i=0; i<2; i++) {
+                        String cmd = readLine(in);
+                        require(cmd.charAt(0)==2+i,"LPD order");
+                        int n = Integer.parseInt(cmd.substring(1,cmd.indexOf(" ")));
+                        out.write(0);
+                        byte[] block = new byte[n];
+                        new DataInputStream(in).readFully(block);
+                        require(in.read()==0,"LPD data end");
+                        if (i==1) { require(block[0]==27 && n>1000,"LPD content"); jobs.incrementAndGet(); }
+                        out.write(0);
+                    }
+                } catch (Exception e) { throw new RuntimeException(e); }
+            });
+            thread.start();
+            DirectPrinter.Result result=PrintRoute.print(pdf,p,options,"1",1,"A4","simplex",false,msg->{});
+            thread.join(5000);
+            require(jobs.get()==1 && result.state.equals("submitted_unconfirmed"),"LPD");
+        }
+    }
+
+    private static String readLine(InputStream input) throws Exception {
+        StringBuilder s = new StringBuilder();
+        for (;;) {
+            int v=input.read();
+            if (v < 0 || s.length() > 4096) throw new java.io.EOFException();
+            if (v == 10) return s.toString();
+            if (v != 13) s.append((char)v);
+        }
+    }
+
+    private static void string(DataOutputStream d, int tag, String key, String value) throws Exception {
+        d.write(tag); d.writeUTF(key); d.writeUTF(value);
+    }
+
+    private static void number(DataOutputStream d, int tag, String name, int value) throws Exception {
+        d.write(tag); d.writeUTF(name); d.writeShort(4); d.writeInt(value);
+    }
+
+    private final class Fake implements AutoCloseable {
+        final ServerSocket server;
+        final Thread thread;
+        final String format, action;
+        volatile int queries, jobs;
+        volatile byte[] last;
+        volatile Throwable problem;
+        Fake(String format,String action,boolean advertise) throws Exception {
+            this.format=format;
+            this.action=action;
+            server=new ServerSocket(0,4,advertise ? null : InetAddress.getByName(LOCAL));
+            thread = new Thread(() -> {
+                while(!server.isClosed()) {
+                    try (Socket client = server.accept()) { client.setSoTimeout(8000); serve(client); }
+                    catch (Throwable t) { if (!server.isClosed()) { problem=t; break; } }
+                }
+            });
+            thread.start();
+        }
+
+        Printer identify() throws Exception {
+            return IppClient.identify(Printer.parseIpp("ipp://" + LOCAL + ":" + server.getLocalPort() + "/test"),options);
+        }
+
+        void serve(Socket s) throws Exception {
+            InputStream in = new BufferedInputStream(s.getInputStream());
+            OutputStream out = s.getOutputStream();
+            require(readLine(in).equals("POST /test HTTP/1.1"),"advertised queue");
+            int len=0;
+            for (String line; !(line=readLine(in)).isEmpty();) {
+                if (line.startsWith("Content-Length: ")) len=Integer.parseInt(line.substring(16));
+                require(!line.toLowerCase(java.util.Locale.ROOT).startsWith("authorization:"),"no authorization");
+            }
+            require(len>8 && len<40_000_000,"request length");
+            byte[] data=new byte[len];
+            new DataInputStream(in).readFully(data);
+            ByteBuffer b=ByteBuffer.wrap(data);
+            b.getShort();
+            int op=b.getShort(), id=b.getInt();
+            require(op==11 || op==2,"operation");
+            boolean query=op==11;
+            if (query) queries++; else jobs++;
+            Map<String,String> headers=new HashMap<>();
+            while (true) {
+                int type=b.get() & 255;
+                if (type==3) break;
+                if (type<16) continue;
+                byte[] key=new byte[b.getShort() & 65535];
+                b.get(key);
+                byte[] v=new byte[b.getShort() & 65535];
+                b.get(v);
+                if (key.length>0) headers.put(new String(key),type==0x21?String.valueOf(ByteBuffer.wrap(v).getInt()):new String(v));
+            }
+            if (query) require(!b.hasRemaining(),"unexpected document on query");
+            else {
+                require(format.equals(headers.get("document-format")),"format");
+                require("2".equals(headers.get("copies")),"copies");
+                require("two-sided-long-edge".equals(headers.get("sides")),"sides");
+                require(Printer.MEDIA[0].equals(headers.get("media")),"media");
+                require("LAN Print".equals(headers.get("job-name")),"private filename");
+                last=Arrays.copyOfRange(data,b.position(),len);
+                if ("lost".equals(action)) return;
+            }
+            ByteArrayOutputStream body = new ByteArrayOutputStream();
+            DataOutputStream d=new DataOutputStream(body);
+            d.writeShort(0x101);
+            d.writeShort(!query && action.equals("reject")?0x040a:0);
+            d.writeInt(!query && action.equals("wrong-id") ? id+1 : id);
+            d.write(1);string(d,0x47,"attributes-charset","utf-8");
+            if (query) {
+                d.write(4);
+                string(d,0x41,"printer-make-and-model","QA Network Model");
+                string(d,0x45,"printer-uuid",queries>1 && action.equals("swap")?"urn:uuid:changed":"urn:uuid:synthetic");
+                string(d,0x49,"document-format-supported",format);
+                string(d,0x44,"media-supported",Printer.MEDIA[0]);
+                string(d,0x44,"sides-supported","one-sided");
+                string(d,0x44,"","two-sided-long-edge");
+                string(d,0x44,"print-color-mode-supported","monochrome");
+                string(d,0x44,"","color");
+                d.write(0x22); d.writeUTF("color-supported"); d.writeShort(1); d.writeByte(1);
+                d.write(0x33); d.writeUTF("copies-supported"); d.writeShort(8); d.writeInt(1); d.writeInt(9);
+                number(d,0x23,"printer-state",action.equals("stopped")?5:3);
+                number(d,0x23,"operations-supported",11);
+                number(d,0x23,"",2);
+                string(d,0x44,"pwg-raster-document-type-supported",action.equals("binary")?"black_1":"srgb_8");
+                string(d,0x44,"pwg-raster-document-sheet-back","rotated");
+                d.write(0x32);d.writeUTF("pwg-raster-document-resolution-supported");d.writeShort(9);
+                d.writeInt(300);d.writeInt(300);d.write(3);
+                string(d,0x44,"urf-supported","SRGB24");string(d,0x44,"","RS300");string(d,0x44,"","DM1");
+            } else {
+                d.write(2);number(d,0x21,"job-id",123);
+            }
+            d.write(3);
+            byte[] result=body.toByteArray();
+            if (query) {
+                out.write(("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\nContent-Type: application/ipp\r\n"
+                        + "Transfer-Encoding: chunked\r\n\r\n" + Integer.toHexString(result.length)+"\r\n").getBytes());
+                out.write(result); out.write("\r\n0\r\n\r\n".getBytes());
+            } else {
+                out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/ipp\r\nContent-Length: " + result.length + "\r\n\r\n").getBytes());
+                out.write(result);
+            }
+            out.flush();
+        }
+
+        @Override public void close() throws Exception {
+            server.close();thread.join(5000);
+            if (problem!=null) throw new AssertionError(problem);
+        }
+    }
+
+    private void exerciseNsd() throws Exception {
+        NsdManager nsd=context.getSystemService(NsdManager.class);
+        CountDownLatch registered = new CountDownLatch(1);
+        CountDownLatch found = new CountDownLatch(1);
+        final PrinterSearch[] watch = new PrinterSearch[1];
+        try (Fake printer=new Fake(Printer.PDF,"ok",true)) {
+            NsdServiceInfo info = new NsdServiceInfo();
+            info.setServiceType("_ipp._tcp.");
+            info.setServiceName("Offline QA");
+            info.setPort(printer.server.getLocalPort());
+            info.setAttribute("rp","test");
+            info.setAttribute("ty","QA Network Model");
+            NsdManager.RegistrationListener reg = new NsdManager.RegistrationListener() {
+                @Override public void onServiceRegistered(NsdServiceInfo i) { registered.countDown(); }
+                @Override public void onRegistrationFailed(NsdServiceInfo i,int e) { }
+                @Override public void onServiceUnregistered(NsdServiceInfo i) { }
+                @Override public void onUnregistrationFailed(NsdServiceInfo i,int e) { }
+            };
+            nsd.registerService(info,NsdManager.PROTOCOL_DNS_SD,reg);
+            try {
+                require(registered.await(12,TimeUnit.SECONDS),"No registration");
+                runOnMainSync(()->{
+                    watch[0]=new PrinterSearch(context,context.getSharedPreferences("probe",Context.MODE_PRIVATE),
+                            new PrinterSearch.Listener() {
+                                @Override public void networkChanged() { }
+                                @Override public void changed() {
+                                    for (Printer p:watch[0].list()) if (p.usable() && p.model.equals("QA Network Model")
+                                            && p.port == printer.server.getLocalPort() && p.color() && p.side(1)) found.countDown();
+                                }
+                            });
+                    watch[0].start();
+                });
+                require(found.await(20,TimeUnit.SECONDS),"Not found, " + watch[0].status() + ", queries " + printer.queries);
+                require(printer.jobs==0 && printer.queries>=1,"no unsolicited printing");
+            } finally {
+                if (watch[0]!=null) runOnMainSync(()->watch[0].close());
+                nsd.unregisterService(reg);
+            }
+        }
+    }
+}

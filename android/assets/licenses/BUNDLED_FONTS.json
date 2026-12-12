@@ -1,0 +1,376 @@
+{
+  "description": "Font SFNT name table IDs: 0 copyright, 1 family, 2 style, 5 version, 8 manufacturer, 9 designer, 13 license description, 14 license URL. Read from actual bundled files; not modified.",
+  "fonts": [
+    {
+      "file": "Caladea-Bold.ttf",
+      "size": 58892,
+      "sha256": "74eda4fc5ffba0d8dc4aa76d41499f5ab76168d9ed6141c6417064c6244db9b6",
+      "name_fields": {
+        "0": "Copyright (c) 2012 Huerta Tipografia",
+        "1": "Caladea",
+        "2": "Bold",
+        "5": "Version 1.002",
+        "8": "Carolina Giovagnoli and Andres Torresi",
+        "9": "Carolina Giovagnoli and Andres Torresi",
+        "13": "Licensed under the Apache License, Version 2.0",
+        "14": "http://www.apache.org/licenses/LICENSE-2.0"
+      }
+    },
+    {
+      "file": "Caladea-BoldItalic.ttf",
+      "size": 61828,
+      "sha256": "f47a35ad6cd0efa9914d93f9d03c93e30c55da43674bccfabac73b3c0d522c01",
+      "name_fields": {
+        "0": "Copyright (c) 2012 Huerta Tipografia",
+        "1": "Caladea",
+        "2": "Italic",
+        "5": "Version 1.002",
+        "8": "Carolina Giovagnoli and Andres Torresi",
+        "9": "Carolina Giovagnoli and Andres Torresi",
+        "13": "Licensed under the Apache License, Version 2.0",
+        "14": "http://www.apache.org/licenses/LICENSE-2.0"
+      }
+    },
+    {
+      "file": "Caladea-Italic.ttf",
+      "size": 61860,
+      "sha256": "9c968bf60ba1e851cdfea77c71e3540c57792f77482dd241acc29d1425569c4e",
+      "name_fields": {
+        "0": "Copyright (c) 2012 Huerta Tipografia",
+        "1": "Caladea",
+        "2": "Italic",
+        "5": "Version 1.002",
+        "8": "Carolina Giovagnoli and Andres Torresi",
+        "9": "Carolina Giovagnoli and Andres Torresi",
+        "13": "Licensed under the Apache License, Version 2.0",
+        "14": "http://www.apache.org/licenses/LICENSE-2.0"
+      }
+    },
+    {
+      "file": "Caladea-Regular.ttf",
+      "size": 58964,
+      "sha256": "d2f6cad33f191e65b68bd74e6d4f7708080a41b32db635866109df3090265d91",
+      "name_fields": {
+        "0": "Copyright (c) 2012 Huerta Tipografia",
+        "1": "Caladea",
+        "2": "Regular",
+        "5": "Version 1.002",
+        "8": "Carolina Giovagnoli and Andres Torresi",
+        "9": "Carolina Giovagnoli and Andres Torresi",
+        "13": "Licensed under the Apache License, Version 2.0",
+        "14": "http://www.apache.org/licenses/LICENSE-2.0"
+      }
+    },
+    {
+      "file": "Carlito-Bold.ttf",
+      "size": 690516,
+      "sha256": "0f62ab34ad5d079a0a28fac01bcf7c7a724a4db4d6cb99cab9cabff382fbb80f",
+      "name_fields": {
+        "0": "Copyright (c) 2010-2013 by tyPoland Lukasz Dziedzic with Reserved Font Name \"Carlito\". Licensed under the SIL Open Font License, Version 1.1.",
+        "1": "Carlito",
+        "2": "Bold",
+        "5": "Version 1.103; Beta1; all basic design good, some composites may be off;; ttfautohint (v0.96) -l 8 -r 50 -G 200 -x 0 -w \"G\" -W -f",
+        "8": "tyPoland Lukasz Dziedzic",
+        "9": "Lukasz Dziedzic",
+        "13": "Copyright (c) 2010-2013 by tyPoland Lukasz Dziedzic (http://www.typoland.com/) with Reserved Font Name \"Carlito\". Licensed under the SIL Open Font License, Version 1.1 (http://scripts.sil.org/OFL).",
+        "14": "http://scripts.sil.org/OFL"
+      }
+    },
+    {
+      "file": "Carlito-BoldItalic.ttf",
+      "size": 816716,
+      "sha256": "380764b6898d7b73ceae6384b2958b196d2a0428962ef3adf138d27947228666",
+      "name_fields": {
+        "0": "Copyright (c) 2010-2013 by tyPoland Lukasz Dziedzic with Reserved Font Name \"Carlito\". Licensed under the SIL Open Font License, Version 1.1.",
+        "1": "Carlito",
+        "2": "Bold Italic",
+        "5": "Version 1.103; Beta1; Latin basic design good, other scripts temporary, some composites may be off;; ttfautohint (v0.96) -l 8 -r 50 -G 200 -x 0 -w \"G\" -W -f",
+        "8": "tyPoland Lukasz Dziedzic",
+        "9": "Lukasz Dziedzic",
+        "13": "Copyright (c) 2010-2013 by tyPoland Lukasz Dziedzic (http://www.typoland.com/) with Reserved Font Name \"Carlito\". Licensed under the SIL Open Font License, Version 1.1 (http://scripts.sil.org/OFL).",
+        "14": "http://scripts.sil.org/OFL"
+      }
+    },
+    {
+      "file": "Carlito-Italic.ttf",
+      "size": 623416,
+      "sha256": "718a0663864d37a4868220a19b9668a5fe10a46197f6df367b4c2c30c04c026c",
+      "name_fields": {
+        "0": "Copyright (c) 2010-2013 by tyPoland Lukasz Dziedzic with Reserved Font Name \"Carlito\". Licensed under the SIL Open Font License, Version 1.1.",
+        "1": "Carlito",
+        "2": "Italic",
+        "5": "Version 1.103; Beta1; Latin basic design good, other scripts temporary, some composites may be off;; ttfautohint (v0.96) -l 8 -r 50 -G 200 -x 0 -w \"G\" -W -f",
+        "8": "tyPoland Lukasz Dziedzic",
+        "9": "Lukasz Dziedzic",
+        "13": "Copyright (c) 2010-2013 by tyPoland Lukasz Dziedzic (http://www.typoland.com/) with Reserved Font Name \"Carlito\". Licensed under the SIL Open Font License, Version 1.1 (http://scripts.sil.org/OFL).",
+        "14": "http://scripts.sil.org/OFL"
+      }
+    },
+    {
+      "file": "Carlito-Regular.ttf",
+      "size": 635996,
+      "sha256": "b4ff23ba370cc95a3c349336b73f9c28514a1371210f89832efc85c4b1ea7131",
+      "name_fields": {
+        "0": "Copyright (c) 2010-2013 by tyPoland Lukasz Dziedzic with Reserved Font Name \"Carlito\". Licensed under the SIL Open Font License, Version 1.1.",
+        "1": "Carlito",
+        "2": "Regular",
+        "5": "Version 1.103; Beta1; all basic design good, some composites may be off;; ttfautohint (v0.96) -l 8 -r 50 -G 200 -x 0 -w \"G\" -W -f",
+        "8": "tyPoland Lukasz Dziedzic",
+        "9": "Lukasz Dziedzic",
+        "13": "Copyright (c) 2010-2013 by tyPoland Lukasz Dziedzic (http://www.typoland.com/) with Reserved Font Name \"Carlito\". Licensed under the SIL Open Font License, Version 1.1 (http://scripts.sil.org/OFL).",
+        "14": "http://scripts.sil.org/OFL"
+      }
+    },
+    {
+      "file": "LiberationMono-Bold.ttf",
+      "size": 307996,
+      "sha256": "bd62a0672d0b9b6710b01df434c80ad54fa5f0835207eb7b17b7a761463067bb",
+      "name_fields": {
+        "0": "Digitized data copyright (c) 2010 Google Corporation.\nCopyright (c) 2012 Red Hat, Inc.",
+        "1": "Liberation Mono",
+        "2": "Bold",
+        "5": "Version 2.1.5",
+        "8": "Ascender Corporation",
+        "9": "Steve Matteson",
+        "13": "Licensed under the SIL Open Font License, Version 1.1",
+        "14": "http://scripts.sil.org/OFL"
+      }
+    },
+    {
+      "file": "LiberationMono-BoldItalic.ttf",
+      "size": 284068,
+      "sha256": "79451f3c09fe25116098853b7a2ca6e2436220ccc11af022979adbcf195be130",
+      "name_fields": {
+        "0": "Digitized data copyright (c) 2010 Google Corporation.\nCopyright (c) 2012 Red Hat, Inc.",
+        "1": "Liberation Mono",
+        "2": "Bold Italic",
+        "5": "Version 2.1.5",
+        "8": "Ascender Corporation",
+        "9": "Steve Matteson",
+        "13": "Licensed under the SIL Open Font License, Version 1.1",
+        "14": "http://scripts.sil.org/OFL"
+      }
+    },
+    {
+      "file": "LiberationMono-Italic.ttf",
+      "size": 281536,
+      "sha256": "605c01c711b44480a7508d349dfbf3264e81fa43d69e61cfa7d10b86e764c4d1",
+      "name_fields": {
+        "0": "Digitized data copyright (c) 2010 Google Corporation.\nCopyright (c) 2012 Red Hat, Inc.",
+        "1": "Liberation Mono",
+        "2": "Italic",
+        "5": "Version 2.1.5",
+        "8": "Ascender Corporation",
+        "9": "Steve Matteson",
+        "13": "Licensed under the SIL Open Font License, Version 1.1",
+        "14": "http://scripts.sil.org/OFL"
+      }
+    },
+    {
+      "file": "LiberationMono-Regular.ttf",
+      "size": 319508,
+      "sha256": "f2b83c763e8afd21709333370bed4774337fae82267937e2b5aea7e2fbd922c1",
+      "name_fields": {
+        "0": "Digitized data copyright (c) 2010 Google Corporation.\nCopyright (c) 2012 Red Hat, Inc.",
+        "1": "Liberation Mono",
+        "2": "Regular",
+        "5": "Version 2.1.5",
+        "8": "Ascender Corporation",
+        "9": "Steve Matteson",
+        "13": "Licensed under the SIL Open Font License, Version 1.1",
+        "14": "http://scripts.sil.org/OFL"
+      }
+    },
+    {
+      "file": "LiberationSans-Bold.ttf",
+      "size": 414456,
+      "sha256": "788abee4c806d660e8aee46689dd8540cd4bb98da03dcc9d171ce3efd99a9173",
+      "name_fields": {
+        "0": "Digitized data copyright (c) 2010 Google Corporation.\nCopyright (c) 2012 Red Hat, Inc.",
+        "1": "Liberation Sans",
+        "2": "Bold",
+        "5": "Version 2.1.5",
+        "8": "Ascender Corporation",
+        "9": "Steve Matteson",
+        "13": "Licensed under the SIL Open Font License, Version 1.1",
+        "14": "http://scripts.sil.org/OFL"
+      }
+    },
+    {
+      "file": "LiberationSans-BoldItalic.ttf",
+      "size": 408996,
+      "sha256": "698da70fc191cc5f33ad4d6d3fe830fe4624b898ea2e3169955928b7c491f1ee",
+      "name_fields": {
+        "0": "Digitized data copyright (c) 2010 Google Corporation.\nCopyright (c) 2012 Red Hat, Inc.",
+        "1": "Liberation Sans",
+        "2": "Bold Italic",
+        "5": "Version 2.1.5",
+        "8": "Ascender Corporation",
+        "9": "Steve Matteson",
+        "13": "Licensed under the SIL Open Font License, Version 1.1",
+        "14": "http://scripts.sil.org/OFL"
+      }
+    },
+    {
+      "file": "LiberationSans-Italic.ttf",
+      "size": 415816,
+      "sha256": "e5bae5c4cde31f22142753855f4f8fb86da6ff39955ed3c0a11248b0d16948b0",
+      "name_fields": {
+        "0": "Digitized data copyright (c) 2010 Google Corporation.\nCopyright (c) 2012 Red Hat, Inc.",
+        "1": "Liberation Sans",
+        "2": "Italic",
+        "5": "Version 2.1.5",
+        "8": "Ascender Corporation",
+        "9": "Steve Matteson",
+        "13": "Licensed under the SIL Open Font License, Version 1.1",
+        "14": "http://scripts.sil.org/OFL"
+      }
+    },
+    {
+      "file": "LiberationSans-Regular.ttf",
+      "size": 410712,
+      "sha256": "76d04c18ea243f426b7de1f3ad208e927008f961dc5945e5aad352d0dfde8ee8",
+      "name_fields": {
+        "0": "Digitized data copyright (c) 2010 Google Corporation. \nCopyright (c) 2012 Red Hat, Inc.",
+        "1": "Liberation Sans",
+        "2": "Regular",
+        "5": "Version 2.1.5",
+        "8": "Ascender Corporation",
+        "9": "Steve Matteson",
+        "13": "Licensed under the SIL Open Font License, Version 1.1",
+        "14": "http://scripts.sil.org/OFL"
+      }
+    },
+    {
+      "file": "LiberationSansNarrow-Bold.ttf",
+      "size": 110260,
+      "sha256": "8e5eb5090ef4a3143794c230b82f174f7f2fbbfcd6cb789ccfa1f90bf8795d54",
+      "name_fields": {
+        "0": "Copyright 2010 Oracle and/or its affiliates",
+        "1": "Liberation Sans Narrow",
+        "2": "Bold",
+        "5": "Version 1.07.5",
+        "8": "Oracle Corporation",
+        "9": "Oracle Corporation",
+        "13": "Licensed under the Liberation Fonts license, see https://fedoraproject.org/wiki/Licensing/LiberationFontLicense",
+        "14": "https://fedoraproject.org/wiki/Licensing/LiberationFontLicense"
+      }
+    },
+    {
+      "file": "LiberationSansNarrow-BoldItalic.ttf",
+      "size": 128476,
+      "sha256": "57fe1513fa84379d36e7da6fd9a45d053ded5e895042ab36692d8d05a8c4f4d8",
+      "name_fields": {
+        "0": "Copyright 2010 Oracle and/or its affiliates",
+        "1": "Liberation Sans Narrow",
+        "2": "Bold Italic",
+        "5": "Version 1.07.5",
+        "8": "Oracle Corporation",
+        "9": "Oracle Corporation",
+        "13": "Licensed under the Liberation Fonts license, see https://fedoraproject.org/wiki/Licensing/LiberationFontLicense",
+        "14": "https://fedoraproject.org/wiki/Licensing/LiberationFontLicense"
+      }
+    },
+    {
+      "file": "LiberationSansNarrow-Italic.ttf",
+      "size": 132460,
+      "sha256": "c5de4127c273dbcfc173414d170448cbe800c3a7fb1f97beaeee1b076d6a5eea",
+      "name_fields": {
+        "0": "Copyright 2010 Oracle and/or its affiliates",
+        "1": "Liberation Sans Narrow",
+        "2": "Italic",
+        "5": "Version 1.07.5",
+        "8": "Oracle Corporation",
+        "9": "Oracle Corporation",
+        "13": "Licensed under the Liberation Fonts license, see https://fedoraproject.org/wiki/Licensing/LiberationFontLicense",
+        "14": "https://fedoraproject.org/wiki/Licensing/LiberationFontLicense"
+      }
+    },
+    {
+      "file": "LiberationSansNarrow-Regular.ttf",
+      "size": 113036,
+      "sha256": "546e8957e5dccece4ac07ea02f57a5cdb3dc3b0e902ea75a837a7784ba4b7eef",
+      "name_fields": {
+        "0": "Copyright 2010 Oracle and/or its affiliates",
+        "1": "Liberation Sans Narrow",
+        "2": "Regular",
+        "5": "Version 1.07.5",
+        "8": "Oracle Corporation",
+        "9": "Oracle Corporation",
+        "13": "Licensed under the Liberation Fonts license, see https://fedoraproject.org/wiki/Licensing/LiberationFontLicense",
+        "14": "https://fedoraproject.org/wiki/Licensing/LiberationFontLicense"
+      }
+    },
+    {
+      "file": "LiberationSerif-Bold.ttf",
+      "size": 370096,
+      "sha256": "d754ba427cfe0bca54ae052384baa8f842da5bd6550ad4da024ac441e7a7d5ce",
+      "name_fields": {
+        "0": "Digitized data copyright (c) 2010 Google Corporation.\nCopyright (c) 2012 Red Hat, Inc.",
+        "1": "Liberation Serif",
+        "2": "Bold",
+        "5": "Version 2.1.5",
+        "8": "Ascender Corporation",
+        "9": "Steve Matteson",
+        "13": "Licensed under the SIL Open Font License, Version 1.1",
+        "14": "http://scripts.sil.org/OFL"
+      }
+    },
+    {
+      "file": "LiberationSerif-BoldItalic.ttf",
+      "size": 376772,
+      "sha256": "f17db8af71e24d2066b587546021d4f0b296be389512b658dec3c09affeb11a7",
+      "name_fields": {
+        "0": "Digitized data copyright (c) 2010 Google Corporation.\nCopyright (c) 2012 Red Hat, Inc.",
+        "1": "Liberation Serif",
+        "2": "Bold Italic",
+        "5": "Version 2.1.5",
+        "8": "Ascender Corporation",
+        "9": "Steve Matteson",
+        "13": "Licensed under the SIL Open Font License, Version 1.1",
+        "14": "http://scripts.sil.org/OFL"
+      }
+    },
+    {
+      "file": "LiberationSerif-Italic.ttf",
+      "size": 375632,
+      "sha256": "0e3dea9f8d613e006ccfa62201f33e265d19167bd0907725c3e145368b04fc2e",
+      "name_fields": {
+        "0": "Digitized data copyright (c) 2010 Google Corporation.\nCopyright (c) 2012 Red Hat, Inc.",
+        "1": "Liberation Serif",
+        "2": "Italic",
+        "5": "Version 2.1.5",
+        "8": "Ascender Corporation",
+        "9": "Steve Matteson",
+        "13": "Licensed under the SIL Open Font License, Version 1.1",
+        "14": "http://scripts.sil.org/OFL"
+      }
+    },
+    {
+      "file": "LiberationSerif-Regular.ttf",
+      "size": 393576,
+      "sha256": "058ea80864aef09a23f45cbec2bb5400bc3dfbdea01c3f10538a21fcb497fb74",
+      "name_fields": {
+        "0": "Digitized data copyright (c) 2010 Google Corporation.\nCopyright (c) 2012 Red Hat, Inc.",
+        "1": "Liberation Serif",
+        "2": "Regular",
+        "5": "Version 2.1.5",
+        "8": "Ascender Corporation",
+        "9": "Steve Matteson",
+        "13": "Licensed under the SIL Open Font License, Version 1.1",
+        "14": "http://scripts.sil.org/OFL"
+      }
+    },
+    {
+      "file": "opens___.ttf",
+      "size": 207992,
+      "sha256": "f543e6e2d7275557a839a164941c0a86e5f2c3f2a0042bfc434c88c6dde9e140",
+      "name_fields": {
+        "0": "(c) 2009 Sun Microsystems Inc.\nTHERE DOES NOT EXIST (c) 2011 Julien Nabet\nPRECEDES <-> DOES NOT SUCCEED (c) 2011 Olivier Hallot\nPRIME <-> TRIPLE PRIME (c) 2013 Mathias Hasselmann\nphi <-> phi1 (c) 2015 Khaled Hosny\n(c) 2016 Mike Kaganski\nzero, one, two, three, four, five, six, seven, eight, nine, question, underscore, copyright, registered, uni2215, angle, therefore, lozenge (c) 2010 Google Corporation\nuni20D1 (c) 2019 Takeshi Abe\nuniF030 <-> uniF039 (c) 2020 Ming Hua",
+        "1": "OpenSymbol",
+        "2": "Regular",
+        "5": "Version 102.12 "
+      }
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+局域网打印助手 — 内嵌 Office 引擎和第三方许可
+整理日期：2026-12-12
+
+本应用使用开源的 LibreOffice / LibreOfficeKit 在手机本地排版文档。
+LibreOffice 是 The Document Foundation 的项目；本应用不是 LibreOffice、The Document Foundation 或下列作者的官方产品。
+原始许可正文保留英文，不以本中文说明替代。
+
+一、LibreOffice 原生引擎及 LibreOfficeKit Java 类
+
+Copyright © 2000–2026 LibreOffice contributors. All rights reserved.
+Portions copyright © 2000–2011 Oracle and/or its affiliates.
+
+LibreOffice 主体采用 Mozilla Public License 2.0，部分组件另有许可。
+完整、未裁剪的上游许可及第三方声明：LibreOffice-LICENSE.html。
+该文件取自与内嵌资源所记录 buildid 相同的源码树，包含上游所有可选组件的声明；不表示本 APK 包含其中每一种可选组件。
+本目录也提供 MPL-2.0.txt 和源树的 COPYING 原文（LibreOffice-COPYING.txt；该文件是 GPLv3 正文，不应据此把整个 LibreOffice 或本应用简单标作 GPLv3）。
+
+内嵌资源的供应方标示版本：LibreOffice 26.8。
+精确源码标识（以 assets/program/versionrc 为依据）：
+609b3d97aa985b06d32e9871d61530b3e6c308e7
+https://github.com/LibreOffice/core/tree/609b3d97aa985b06d32e9871d61530b3e6c308e7
+https://github.com/LibreOffice/core/commit/609b3d97aa985b06d32e9871d61530b3e6c308e7
+
+此处引用的是资源所标记的开发版本和精确 buildid，不把第三方发布资源称作 The Document Foundation 的官方稳定发行包。
+
+上游 Android Java Bootstrap 类：
+android/Bootstrap/src/org/libreoffice/kit/LibreOfficeKit.java
+android/Bootstrap/src/org/libreoffice/kit/Office.java
+android/Bootstrap/src/org/libreoffice/kit/Document.java
+android/Bootstrap/src/org/libreoffice/kit/DirectBufferAllocator.java
+https://github.com/LibreOffice/core/tree/609b3d97aa985b06d32e9871d61530b3e6c308e7/android/Bootstrap/src/org/libreoffice/kit
+
+本应用通过下述 qscr 仓库取得这些类。其文件头的 MPL-2.0 声明保留。
+本应用于 2026-12-12 对 LibreOfficeKit.java 的 Android 初始化进行了适配，使其由应用私有进程中的未导出服务初始化；该修改不是 LibreOffice 上游官方修改。
+本应用中的对应修改源码位于 android/src 下的 org/libreoffice/kit/LibreOfficeKit.java。
+取得二进制安装包的接收者可向本应用的分发者取得与该安装包对应的上述 MPL 源码；未修改的上游来源见本说明及 SOURCE_PROVENANCE.json。
+
+二、第三方 Android 资源发布及插件来源
+
+项目：qscr/libre_office_kit_converter_plugin
+Copyright (c) 2026 Maxim Petrov
+插件本身的 MIT 许可全文：qscr-plugin-MIT.txt。
+MIT 许可不替代 LibreOffice 核心、Java 类、字体或原生依赖的各自许可。
+
+插件源码快照：236d17822430d0d3d1ada15ee038eb5128efe0ec
+https://github.com/qscr/libre_office_kit_converter_plugin/tree/236d17822430d0d3d1ada15ee038eb5128efe0ec
+Android 发布资源：v0.0.1 / android_lok.tar.gz
+https://github.com/qscr/libre_office_kit_converter_plugin/releases/tag/v0.0.1
+https://github.com/qscr/libre_office_kit_converter_plugin/releases/download/v0.0.1/android_lok.tar.gz
+资源 SHA-256：7491b8de5ed3a9b5c01d7812fe869612559342bd6c5355a219666f30ac3a1f4e
+
+三、发布资源中附带的字体
+
+下述版本、版权及许可依据实际字体的 name 表读取；逐文件详情和 SHA-256 见 BUNDLED_FONTS.json。
+字体没有被重新命名或修改字形。
+
+Carlito（1.103）：
+Copyright (c) 2010–2013 by tyPoland Lukasz Dziedzic.
+Reserved Font Name: Carlito.
+SIL Open Font License 1.1；正文见 OFL-1.1.txt。
+
+Caladea（1.002）：
+Copyright (c) 2012 Huerta Tipográfica.
+设计者：Carolina Giovagnoli and Andres Torresi.
+这份实际内嵌版本采用 Apache License 2.0；正文见 Apache-2.0.txt。
+
+Liberation Sans、Liberation Serif、Liberation Mono（2.1.5）：
+Digitized data copyright (c) 2010 Google Corporation.
+Copyright (c) 2012 Red Hat, Inc.
+SIL Open Font License 1.1；正文见 OFL-1.1.txt。
+
+Liberation Sans Narrow（1.07.5）：
+Copyright 2010 Oracle and/or its affiliates.
+此旧版字体采用 Liberation Fonts 许可，即 GPLv2 加字体嵌入例外及该许可中的其他条款，不能与上面的 Liberation 2.x 一并标成 OFL。
+许可正文：LiberationSansNarrow-License.txt；GPLv2 正文：GPL-2.0.txt。
+字体源代码及许可：
+https://github.com/liberationfonts/liberation-sans-narrow
+https://github.com/liberationfonts/liberation-sans-narrow/blob/main/License.txt
+https://fedoraproject.org/wiki/Licensing/LiberationFontLicense
+
+OpenSymbol（102.12；文件 opens___.ttf）：
+随 LibreOffice 源码树提供的符号字体；按 LibreOffice 同版本的适用开源声明提供，不将其标作 OFL 字体。
+实际字体内嵌的完整版权字段保留在 BUNDLED_FONTS.json；同版本原始字体源码开头保留在 OpenSymbol-source-header.txt。
+https://github.com/LibreOffice/core/blob/609b3d97aa985b06d32e9871d61530b3e6c308e7/extras/source/truetype/symbol/OpenSymbol.sfd
+
+这些随引擎附带的西文字体和符号字体，不表示获得了 Microsoft Office、Windows 专有字体的分发许可；本说明未将外部应用或系统中的专有字体列作本应用附带文件。
+
+四、原生依赖
+
+LibreOffice 的完整第三方组件许可、版权、免责条款及其他许可正文保留在 LibreOffice-LICENSE.html。
+资源中的 Mozilla NSS / NSPR 系列库（如 libnss3、libnspr4、libssl3、libsmime3、libfreebl3）适用其 Mozilla 及上游声明，不能因 Android 包装插件采用 MIT 就改标为 MIT。
+资源中的 SQLite 按其上游公共领域声明提供；相关声明见 LibreOffice-LICENSE.html。
+libc++_shared.so 来自 LLVM C++ 运行库；上游许可文本及 LLVM 例外见 LLVM-libcxx-LICENSE.txt。
+
+源码和许可索引：
+https://www.libreoffice.org/licenses/
+https://github.com/nss-dev/nss
+https://github.com/nss-dev/nspr
+https://sqlite.org/copyright.html
+https://github.com/llvm/llvm-project/tree/main/libcxx
+
+五、源码溯源及完整性
+
+SOURCE_PROVENANCE.json 记录原始资源地址、精确提交、文件哈希及本地声明来源。
+BUNDLED_FONTS.json 记录本次资源实际带入的字体元数据，不假定同名字体的其他版本采用相同许可。
+若重新替换引擎或字体，请同时更新本目录声明。
+
+软件和字体均按各自许可中的 AS IS 条款提供；各商标及版权属于各自权利人。
