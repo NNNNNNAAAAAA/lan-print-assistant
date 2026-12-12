@@ -1,8 +1,8 @@
-# 局域网打印助手 0.4.0
+# 局域网打印助手 0.4.1
 
 在安卓手机里打开、预览并打印文档和照片。Office 在本机排版，无需 NAS、WPS 或云端转换。适用于 Android 8.0 及以上 ARM 手机。
 
-[下载 ARM64 版](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.4.0/LAN-Print-Assistant-0.4.0-arm64.apk) · [下载 32/64 位通用版](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.4.0/LAN-Print-Assistant-0.4.0-mobile.apk) · [最新版本](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/latest)
+[下载 ARM64 版](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.4.1/LAN-Print-Assistant-0.4.1-arm64.apk) · [下载 32/64 位通用版](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.4.1/LAN-Print-Assistant-0.4.1-mobile.apk) · [最新版本](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/latest)
 
 大多数新款安卓手机可以选择 ARM64 版。系统是 32 位或不确定时选择通用版。两个包的功能一致，包名均为 `cn.lanprint.assistant`。升级前请先完成正在进行的打印任务。
 
@@ -29,7 +29,7 @@
 
 | 连接 | 适用范围 |
 | --- | --- |
-| IPP / IPPS | 读取型号、文档格式、纸张、彩色和双面能力。根据设备声明选用 PDF、PWG Raster、Apple Raster、PostScript、PCL 或单页 JPEG。IPPS 需要系统信任的证书和匹配的地址 |
+| IPP / IPPS | 读取型号、文档格式、纸张、彩色和双面能力。根据设备声明选用 PDF、PWG Raster、Apple Raster、PostScript、PCL 或单页 JPEG。IPPS 默认校验证书和主机名，也可单独信任核实过的局域网打印机证书 |
 | RAW 或 LPD | 支持灰度 PostScript、PCL 5 和 PCL 6 / XL。请从设备配置页确认打印语言和 LPD 队列名。仅端口可达无法证明语言兼容 |
 | Android 系统打印 | 使用内置或厂商打印服务。应用只传递选中的页面，在系统界面重新选择目标、份数和单双面。系统任务状态由相应服务管理 |
 
@@ -38,6 +38,13 @@
 - 单面、双面和彩色取决于设备和所选协议。光栅输出支持常见的对称分辨率，最高 600 dpi，单次输出文件限制 512 MiB。打印机专用格式、登录认证或不兼容的纸张请使用系统打印。
 - “设置 → 打印偏好与超时”可设置默认纸张、亮屏和结果提示，调整搜索、连接、IPP 查询和发送超时，或为光栅任务选择更小分块。
 - 可选的“局域网打印助手（HP）”系统服务用于其他应用向已配置的 HP 1320N 发送黑白 PostScript。只有单独设置专用连接后才发布这个目标。选择其他直连设备不会改变该服务的地址。
+
+## 打印机证书报错时
+
+1. 在“管理打印机”中点 IPPS 设备旁的“核对”，或在“手动添加”中输入完整的 `ipps://printer.local:631/ipp/print` 地址。请换成实际主机、端口和队列路径。直接输入 IP 会使用普通 IPP。
+2. 点“识别并保存”。如果设备使用自签名、已过期或名称不匹配的证书，助手会显示地址、证书有效期和完整 SHA-256 指纹。请通过打印机面板、可信配置页或管理员独立核对。无法确认时请取消。
+3. 确认一致后，勾选“我已核对完整指纹”，点“仅信任这台打印机”。助手重新连接并查询打印能力，成功才保存。此操作不发送文档。
+4. 此后仅该地址、端口和队列按已保存的证书指纹建立加密连接。证书更换后，助手停止连接。可在“管理打印机 → 管理证书”中重新核对或取消信任。移除打印机也会删除该指纹。此设置不影响其他应用、手机信任库或 GitHub 更新。
 
 ## 隐私和更新
 

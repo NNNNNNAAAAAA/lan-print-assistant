@@ -110,7 +110,8 @@ final class PrinterSearch {
     List<Printer> list() {
         Map<String,Printer> unique = new LinkedHashMap<>();
         for (Printer p : found.values()) {
-            String id = p.isIpp() ? (p.uuid.isEmpty() ? p.host : p.uuid) + "#" + p.path : p.key();
+            String id = Printer.IPPS.equals(p.protocol) && !p.usable() ? p.key()
+                    : p.isIpp() ? (p.uuid.isEmpty() ? p.host : p.uuid) + "#" + p.path : p.key();
             Printer old = unique.get(id);
             if (old == null || (!old.usable() && p.usable()) ||
                     (p.usable() && Printer.IPPS.equals(p.protocol))) unique.put(id,p);
@@ -271,7 +272,7 @@ final class PrinterSearch {
             try { result = IppClient.identify(p,options); }
             catch (Exception e) {
                 result = new Printer(p.protocol,p.host,p.port,p.path,p.model,p.uuid,"",null,
-                        Printer.IPPS.equals(p.protocol) ? "无法验证 IPPS 连接，请核对主机名或用系统打印" : "无法读取 IPP 能力，可手动添加或用系统打印");
+                        Printer.IPPS.equals(p.protocol) ? "无法验证加密连接，点“核对”检查地址和证书" : "无法读取 IPP 能力，可手动添加或用系统打印");
             }
             Printer answer = result;
             main.post(() -> {

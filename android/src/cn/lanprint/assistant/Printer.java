@@ -27,11 +27,20 @@ final class Printer {
     static final String[] RAW_FORMATS = {PS, PCL5, PCL6};
     static final String HP = "HP LaserJet 1320N";
     final String protocol, host, path, model, uuid, format, note;
+    final String certificate;
     final int port;
     final Map<String,List<String>> attrs;
 
     Printer(String protocol, String host, int port, String path, String model, String uuid,
             String format, Map<String,List<String>> attrs, String note) {
+        this(protocol,host,port,path,model,uuid,format,attrs,note,"");
+    }
+
+    private Printer(String protocol, String host, int port, String path, String model, String uuid,
+            String format, Map<String,List<String>> attrs, String note, String certificate) {
+        if (!certificate.isEmpty() && (!IPPS.equals(protocol) || !certificate.matches("[0-9A-F]{64}")))
+            throw new IllegalArgumentException("证书指纹无效，请重新添加打印机");
+        this.certificate = certificate;
         this.protocol = protocol;
         this.host = validHost(host);
         if (port < 1 || port > 65535) throw new IllegalArgumentException("端口应在 1 至 65535 之间");
@@ -102,6 +111,9 @@ final class Printer {
     }
 
     boolean isIpp() { return IPP.equals(protocol) || IPPS.equals(protocol); }
+    Printer trust(String fingerprint) {
+        return new Printer(protocol,host,port,path,model,uuid,format,attrs,note,fingerprint);
+    }
     boolean isRaster() { return PWG.equals(format) || URF.equals(format); }
     boolean isPcl() { return PCL5.equals(format) || PCL6.equals(format); }
     boolean usable() { return !format.isEmpty() && note.isEmpty(); }
@@ -160,7 +172,7 @@ final class Printer {
     }
 
     String summary() {
-        return protocolName() + " · " + language(format) + (format.isEmpty() ? "" :
+        return protocolName() + (certificate.isEmpty() ? "" : " · 已核对指纹") + " · " + language(format) + (format.isEmpty() ? "" :
                 (color() ? " · 彩色" : " · 黑白") + (isIpp() ?
                         (side(1) || side(2) ? " · 双面" : " · 单面") : ""));
     }
@@ -168,7 +180,7 @@ final class Printer {
     JSONObject json() throws Exception {
         return new JSONObject().put("protocol", protocol).put("host",host).put("port",port)
                 .put("path",path).put("model",model).put("uuid",uuid).put("format",format)
-                .put("attrs",new JSONObject(attrs));
+                .put("attrs",new JSONObject(attrs)).put("certificateSha256",certificate);
     }
 
     static Printer load(JSONObject json) throws Exception {
@@ -183,6 +195,6 @@ final class Printer {
         }
         return new Printer(json.getString("protocol"),json.getString("host"),json.getInt("port"),
                 json.getString("path"),json.getString("model"),json.optString("uuid"),
-                json.getString("format"),fields,"");
+                json.getString("format"),fields,"",json.optString("certificateSha256",""));
     }
 }

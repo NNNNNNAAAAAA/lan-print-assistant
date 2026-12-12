@@ -370,7 +370,8 @@ public class MainActivity extends Activity {
                     +" · "+Printer.language(target.format)+"\n页码："+(pages.isEmpty()?"全部 "+pageCount+" 页":pages)
                     +"\n份数："+copies+"\n纸张："+paper+(target.isIpp()&&target.values("media-supported").isEmpty()?"（设备默认优先）":"")
                     +"\n"+duplexField.getSelectedItem()+" · "+(color?"彩色":"黑白")
-                    +"\n\n"+(Printer.IPPS.equals(target.protocol)?"加密直连。":"局域网明文传输，请使用可信网络。")
+                    +"\n\n"+(Printer.IPPS.equals(target.protocol)?(target.certificate.isEmpty()?"加密直连。":
+                            "加密直连，将核对已保存的证书指纹。"):"局域网明文传输，请使用可信网络。")
                     +"请核对设备地址，确认后将发送真实打印。";
             final File f=pdf;final String n=name;final long version=documentVersion,network=networkVersion;
             new AlertDialog.Builder(this).setTitle("直连打印？").setMessage(details).setNegativeButton("再检查一下",null)

@@ -103,7 +103,7 @@ final class IppCodec {
             else if ("false".equals(first("printer-is-accepting-jobs"))) note = "打印机暂时拒绝新任务";
             else if ("5".equals(first("printer-state"))) note = "打印机已暂停";
             return new Printer(target.protocol,target.host,target.port,target.path,model,
-                    first("printer-uuid"),format,attrs,note);
+                    first("printer-uuid"),format,attrs,note).trust(target.certificate);
         }
     }
 

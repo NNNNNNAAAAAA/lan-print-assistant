@@ -32,6 +32,24 @@ final class IppClient {
         return answer.identify(target);
     }
 
+    /** Only an explicit manual check may request a certificate for review. */
+    static Printer verifyForSetup(Printer target, PrintOptions settings) throws Exception {
+        try { return identify(target, settings); }
+        catch (IOException error) {
+            if (!Printer.IPPS.equals(target.protocol) || !target.certificate.isEmpty()
+                    || !(error.getCause() instanceof javax.net.ssl.SSLException)) throw error;
+            // The first handshake used the platform trust store and hostname check.
+            // A second socket reads only the server certificate and cannot send IPP.
+            try (Socket tcp = new Socket()) {
+                tcp.connect(new InetSocketAddress(target.host,target.port),settings.connectMs);
+                tcp.setSoTimeout(settings.queryMs);
+                PrinterCertificate.connect(tcp,target).close();
+            } catch (PrinterCertificate.Review review) { throw review; }
+            catch (Exception failed) { throw error; }
+            throw error;
+        }
+    }
+
     static DirectPrinter.Result submit(Printer printer, PrintOptions settings, File file, int copies,
             int paper, int side, boolean color, DirectPrinter.Progress progress) throws Exception {
         boolean[] started = {false};
@@ -101,6 +119,7 @@ final class IppClient {
     }
 
     private static SSLSocket tls(Socket tcp, Printer p) throws Exception {
+        if (!p.certificate.isEmpty()) return PrinterCertificate.connect(tcp,p);
         SSLSocketFactory factory = (SSLSocketFactory)SSLSocketFactory.getDefault();
         SSLSocket socket = (SSLSocket)factory.createSocket(tcp,p.host,p.port,true);
         SSLParameters params = socket.getSSLParameters();

@@ -134,7 +134,7 @@ final class PrinterPanel implements PrinterSearch.Listener {
 
     private void remove(Printer p) {
         new AlertDialog.Builder(a).setTitle("移除常用打印机？").setMessage(p.model + "\n" + p.address()
-                + "\n\n仅移除本机收藏。在线设备仍可被搜索到。")
+                + "\n\n移除本机收藏和该队列的证书信任。在线设备仍可被搜索到。")
                 .setNegativeButton("取消",null).setPositiveButton("移除",(dialog,w) -> {
                     if (!a.idle()) return;
                     saved.remove(p.key());
@@ -189,19 +189,92 @@ final class PrinterPanel implements PrinterSearch.Listener {
         a.gap(info,3);
         info.addView(a.text(p.address() + "\n" + p.summary(),12,MUTED,false));
         if (!p.note.isEmpty()) info.addView(a.text(p.note,12,0xff946018,false));
-        info.setOnClickListener(v -> {
-            if (p.usable()) choose(p);
+        boolean secure = Printer.IPPS.equals(p.protocol);
+        Printer existing = saved.get(p.key());
+        boolean verify = !known && secure && (!p.usable() || existing != null && !existing.certificate.isEmpty());
+        View.OnClickListener select = v -> {
+            if (verify) manual(p);
+            else if (p.usable()) choose(p);
             else if (!p.isIpp()) manual(p);
             else a.toast(p.note);
-        });
+        };
+        info.setOnClickListener(select);
+        if (known && secure) {
+            a.gap(info,6);
+            Button review = a.button(p.certificate.isEmpty() ? "核对证书" : "管理证书",false,
+                    v -> { if (p.certificate.isEmpty()) manual(p); else certificateDetails(p); });
+            review.setTextSize(13);
+            info.addView(review,new LinearLayout.LayoutParams(-1,a.dp(46)));
+        }
         row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
-        if (known || p.usable() || !p.isIpp()) {
-            Button action = a.button(known ? "移除" : p.usable() ? "选择" : "设置",false,
-                    v -> { if (known) remove(p); else if (p.usable()) choose(p); else manual(p); });
+        if (known || p.usable() || !p.isIpp() || verify) {
+            Button action = a.button(known ? "移除" : verify ? "核对" : p.usable() ? "选择" : "设置",false,
+                    v -> { if (known) remove(p); else select.onClick(v); });
             action.setMinimumWidth(0); action.setMinWidth(0); action.setTextSize(13);
             row.addView(action,new LinearLayout.LayoutParams(a.dp(62),a.dp(48)));
         }
         results.addView(row);
+    }
+
+    private void fingerprint(LinearLayout box, String label, String pin) {
+        a.gap(box,12);
+        box.addView(a.text(label,13,MUTED,false));
+        TextView value = a.text(PrinterCertificate.readable(pin),15,INK,true);
+        value.setTypeface(android.graphics.Typeface.MONOSPACE);
+        value.setTextDirection(View.TEXT_DIRECTION_LTR);
+        value.setTextIsSelectable(true);
+        box.addView(value);
+    }
+
+    private void certificateDetails(Printer p) {
+        LinearLayout box = box();
+        box.addView(a.text(p.uri(),14,INK,true));
+        fingerprint(box,"已信任的 SHA-256 指纹",p.certificate);
+        a.gap(box,14);
+        box.addView(a.text("仅此打印队列使用该指纹。取消信任后将恢复系统证书和主机名校验。",14,MUTED,false));
+        new AlertDialog.Builder(a).setTitle("管理打印机证书").setView(scroll(box))
+                .setNegativeButton("关闭",null).setPositiveButton("重新核对",(d,w) -> manual(p))
+                .setNeutralButton("取消信任",(d,w) -> {
+                    if (!a.idle() || saved.get(p.key()) != p) return;
+                    Printer strict = p.trust("");
+                    saved.put(p.key(),strict);
+                    if (selected == p) selected = strict;
+                    persist();
+                    a.printerChanged("已恢复系统证书校验");
+                    changed();
+                }).show();
+    }
+
+    private void review(Printer target, PrinterCertificate.Review request, Runnable approve) {
+        LinearLayout box = box();
+        boolean changed = !target.certificate.isEmpty();
+        box.addView(a.text(target.uri(),14,INK,true));
+        a.gap(box,8);
+        box.addView(a.text(changed ? "证书已更换。原指纹与当前证书不符，已停止连接。"
+                : "系统无法验证此证书。可能是自签名、已过期或地址不匹配。",14,0xff884609,true));
+        if (changed) fingerprint(box,"原 SHA-256 指纹",target.certificate);
+        fingerprint(box,"当前 SHA-256 指纹",request.fingerprint);
+        box.addView(a.text("有效期 " + request.validity,13,MUTED,false));
+        a.gap(box,10);
+        box.addView(a.text("请从打印机面板、配置页或管理员处核对完整指纹。未经核对就信任，可能把文档发给其他设备。",14,INK,false));
+        a.gap(box,8);
+        box.addView(a.text("确认后仅此队列按指纹验证，证书变更会停止连接。现在只查询打印能力，不发送文档。",13,MUTED,false));
+        CheckBox checked = new CheckBox(a);
+        checked.setText("我已核对完整指纹");
+        checked.setTextColor(INK);
+        checked.setMinHeight(a.dp(48));
+        box.addView(checked);
+        AlertDialog prompt = new AlertDialog.Builder(a).setTitle(changed ? "打印机证书已变更" : "核对打印机证书")
+                .setView(scroll(box)).setNegativeButton("取消",null)
+                .setPositiveButton("仅信任这台打印机",(d,w) -> {
+                    if (checked.isChecked()) approve.run();
+                }).create();
+        prompt.setOnShowListener(d -> {
+            Button accept = prompt.getButton(AlertDialog.BUTTON_POSITIVE);
+            accept.setEnabled(false);
+            checked.setOnCheckedChangeListener((b,on) -> accept.setEnabled(on));
+        });
+        prompt.show();
     }
 
     private void manual(Printer initial) {
@@ -209,7 +282,7 @@ final class PrinterPanel implements PrinterSearch.Listener {
         int defaultIndex = initial == null || initial.isIpp() ? 0 : Printer.LPD.equals(initial.protocol) ? 4 : 1;
         Spinner mode = a.spinner(MANUAL,defaultIndex);
         a.field(box,"连接方式",mode);
-        EditText address = a.input("IP 或 ipp://主机:631/ipp/print",initial == null ? "" : initial.host,
+        EditText address = a.input("IP 或 ipps://主机:631/ipp/print",initial == null ? "" : initial.isIpp() ? initial.uri() : initial.host,
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         a.field(box,"打印机地址",address);
         LinearLayout raw = a.col();
@@ -221,7 +294,7 @@ final class PrinterPanel implements PrinterSearch.Listener {
         a.field(lpd,"LPD 队列名",queue); raw.addView(lpd);
         raw.addView(a.text("请根据打印机说明选择语言。端口连通只能确认网络可达，语言选错可能打印乱码。",13,0xff946018,false));
         box.addView(raw);
-        TextView hint = a.text("输入 IP 后查询常用 IPP 队列。加密连接请用证书对应的 ipps:// 主机名。",13,MUTED,false);
+        TextView hint = a.text("输入 IP 会查询普通 IPP 队列。加密连接请用 ipps:// 地址，证书验证失败时可单独核对指纹。",13,MUTED,false);
         box.addView(hint);
         TextView status = a.text("",13,TEAL,false); a.gap(box,6); box.addView(status);
         AlertDialog dialog = new AlertDialog.Builder(a).setTitle("手动添加打印机").setView(scroll(box))
@@ -249,7 +322,11 @@ final class PrinterPanel implements PrinterSearch.Listener {
                 String title = label.getText().toString().trim();
                 try {
                     Printer p;
-                    if (index == 0) p = Printer.parseIpp(h);
+                    if (index == 0) {
+                        Printer parsed = Printer.parseIpp(h);
+                        Printer known = saved.get(parsed.key());
+                        p = known == null ? parsed : parsed.trust(known.certificate);
+                    }
                     else {
                         boolean isLpd = index >= 4;
                         int number = Integer.parseInt(port.getText().toString().trim());
@@ -261,33 +338,52 @@ final class PrinterPanel implements PrinterSearch.Listener {
                     confirm.setEnabled(false); status.setText("正在检测，不发送文档…");
                     String requestedPort=port.getText().toString().trim(), requestedQueue=queue.getText().toString().trim();
                     PrintOptions options = new PrintOptions(prefs);
-                    worker.execute(() -> {
-                        try {
-                            Printer identified = test(p,options,index == 0 && !h.contains("/"));
-                            if (!identified.usable()) throw new Exception(identified.model + " · " + identified.note);
-                            a.ui(() -> {
-                                if (!dialog.isShowing()) return;
-                                confirm.setEnabled(true);
-                                if (serial != manualRequest) { status.setText("网络已变化，请重新检测"); return; }
-                                if (index != mode.getSelectedItemPosition() || !h.equals(address.getText().toString().trim())
-                                        || !requestedPort.equals(port.getText().toString().trim())
-                                        || !requestedQueue.equals(queue.getText().toString().trim())
-                                        || !title.equals(label.getText().toString().trim())) {
-                                    status.setText("设置已变化，请重新检测"); return;
-                                }
-                                dialog.dismiss(); choose(identified);
-                            });
-                        } catch (Exception e) {
-                            a.ui(() -> {
-                                confirm.setEnabled(true);
-                                status.setText("未能添加 · " + a.error(e));
-                            });
+                    java.util.function.BooleanSupplier valid = () -> {
+                        if (closed || !dialog.isShowing()) return false;
+                        if (serial != manualRequest) { status.setText("网络已变化，请重新检测"); return false; }
+                        if (index != mode.getSelectedItemPosition() || !h.equals(address.getText().toString().trim())
+                                || !requestedPort.equals(port.getText().toString().trim())
+                                || !requestedQueue.equals(queue.getText().toString().trim())
+                                || !title.equals(label.getText().toString().trim())) {
+                            status.setText("设置已变化，请重新检测"); return false;
                         }
-                    });
+                        return a.idle();
+                    };
+                    check(p,options,index==0 && !h.contains("/"),valid,confirm,status,dialog,true);
                 } catch (Exception e) { status.setText("请核对地址、端口和队列名"); }
             });
         });
         dialog.show();
+    }
+
+    private void check(Printer target,PrintOptions options,boolean tryPaths,
+            java.util.function.BooleanSupplier valid,Button confirm,TextView status,AlertDialog dialog,boolean canReview) {
+        worker.execute(() -> {
+            try {
+                Printer identified = test(target,options,tryPaths);
+                if (!identified.usable()) throw new Exception(identified.model + " · " + identified.note);
+                a.ui(() -> {
+                    confirm.setEnabled(true);
+                    if (!valid.getAsBoolean()) return;
+                    dialog.dismiss();
+                    choose(identified);
+                });
+            } catch (Exception e) {
+                a.ui(() -> {
+                    confirm.setEnabled(true);
+                    if (!valid.getAsBoolean()) return;
+                    status.setText("未能添加 · " + a.error(e));
+                    if (!canReview || !(e instanceof PrinterCertificate.Review)) return;
+                    PrinterCertificate.Review request = (PrinterCertificate.Review)e;
+                    review(target,request,() -> {
+                        if (!valid.getAsBoolean()) return;
+                        confirm.setEnabled(false);
+                        status.setText("正在核对证书和打印能力…");
+                        check(target.trust(request.fingerprint),options,false,valid,confirm,status,dialog,false);
+                    });
+                });
+            }
+        });
     }
 
     private static Printer test(Printer p,PrintOptions options,boolean tryPaths) throws Exception {
@@ -295,7 +391,7 @@ final class PrinterPanel implements PrinterSearch.Listener {
             try (Socket socket = new Socket()) { socket.connect(new InetSocketAddress(p.host,p.port),options.connectMs); }
             return p;
         }
-        try { return IppClient.identify(p,options); }
+        try { return IppClient.verifyForSetup(p,options); }
         catch (Exception error) {
             if (tryPaths && error.getMessage() != null && (error.getMessage().contains("404") || error.getMessage().contains("队列"))) {
                 for (String path : new String[]{"/ipp/printer","/ipp","/"}) {
