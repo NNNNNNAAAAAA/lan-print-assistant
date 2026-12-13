@@ -1,17 +1,28 @@
-# 局域网打印助手 0.4.1
+# 局域网打印助手 · LAN Print Assistant
 
-在安卓手机里打开、预览并打印文档和照片。Office 在本机排版，无需 NAS、WPS 或云端转换。适用于 Android 8.0 及以上 ARM 手机。
+**简体中文** · [English](README.en.md) · [最新版本](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/latest) · [MIT 许可证](LICENSE)
 
-[下载 ARM64 版](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.4.1/LAN-Print-Assistant-0.4.1-arm64.apk) · [下载 32/64 位通用版](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.4.1/LAN-Print-Assistant-0.4.1-mobile.apk) · [最新版本](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/latest)
+用安卓手机在局域网内预览和打印 Word、Excel、PPT、PDF、TXT 和照片。Office 文档在手机上排版，无需 NAS、WPS 或云端转换。
 
-大多数新款安卓手机可以选择 ARM64 版。系统是 32 位或不确定时选择通用版。两个包的功能一致，包名均为 `cn.lanprint.assistant`。升级前请先完成正在进行的打印任务。
+**本项目的应用代码由 OpenAI Codex 编写。** 遇到 Bug，欢迎把源码下载到本地，[用自己习惯的 AI 编程工具动手修一修](#用-ai-修复-bug)。也欢迎分享修复，帮助使用相同打印机的人。
+
+## 下载与安装
+
+适用于 Android 8.0 及以上的 ARM 手机。0.4.1 的应用界面为简体中文。两个安装包功能相同，选一个即可。
+
+| 安装包 | 大小 | 适用设备 |
+| --- | ---: | --- |
+| [下载 ARM64 版](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.4.1/LAN-Print-Assistant-0.4.1-arm64.apk) | 76.6 MiB | 大多数新款安卓手机，推荐优先选择 |
+| [下载 ARM 通用版](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.4.1/LAN-Print-Assistant-0.4.1-mobile.apk) | 139.2 MiB | 支持 32 位和 64 位 ARM，不确定时选这个 |
+
+包名为 `cn.lanprint.assistant`。升级前请先完成正在进行的打印任务。[发布页](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/tag/v0.4.1)列出了两个文件的 SHA-256 校验值。
 
 ## 第一次打印
 
 1. 将手机连接到打印机所在的网络。点“管理打印机”查看自动发现的设备，核对型号、地址和队列后选择。也可以在预览后点“使用系统打印”，在 Android 系统界面中选择打印服务。
 2. 点“选择手机文件”，或从微信、文件管理器、相册等应用分享文件到助手。
 3. 检查预览，必要时跳转页码或全屏放大。Office 字体、图形、分页和 Excel 打印区域可能与电脑端不同。排版异常时可改用原应用生成的 PDF。
-4. 勾选已检查预览，首次建议只打印第 1 页、1 份、单面。核对地址、纸张、颜色和翻转方式后再确认。选页可输入 `1,3-5`，留空打印全部。
+4. 勾选“已检查预览，确认排版和打印范围”。首次建议在页码框输入 `1`，选择单面、1 份。核对设备、纸张和颜色后点“确认并打印”。可输入 `1,3-5` 选页，留空打印全部。
 5. 查看“任务”里的提交结果并核对纸张。设备接收任务后可能还在排队。断线或回执异常时不会自动重打，已发出的内容可能仍会打印。
 
 ## 支持的内容
@@ -37,7 +48,7 @@
 - 设备搜不到时，在“手动添加”输入 IP、主机名或完整的 `ipp://printer.local/ipp/print`。手动设置 RAW 和 LPD 时，请先核对厂商说明。
 - 单面、双面和彩色取决于设备和所选协议。光栅输出支持常见的对称分辨率，最高 600 dpi，单次输出文件限制 512 MiB。打印机专用格式、登录认证或不兼容的纸张请使用系统打印。
 - “设置 → 打印偏好与超时”可设置默认纸张、亮屏和结果提示，调整搜索、连接、IPP 查询和发送超时，或为光栅任务选择更小分块。
-- 可选的“局域网打印助手（HP）”系统服务用于其他应用向已配置的 HP 1320N 发送黑白 PostScript。只有单独设置专用连接后才发布这个目标。选择其他直连设备不会改变该服务的地址。
+- 使用 HP LaserJet 1320N 时，可在“设置 → HP 1320N 专用连接”填写本机所在网络中的打印机地址和 RAW 端口（默认 `9100`）。“保存并测试连接”只测试端口，不会出纸。这个地址也供“局域网打印助手（HP）”系统打印服务使用。选择其他直连设备不会改变专用连接。
 
 ## 打印机证书报错时
 
@@ -48,15 +59,28 @@
 
 ## 隐私和更新
 
-新安装没有预设打印机地址。导入副本、预览、常用打印机和任务列表保存在手机应用私有目录。可在设置中清理文档副本和任务列表，保留原文件及打印机设置。系统打印服务可能单独维护队列。选择可信网络和目标，普通 IPP、RAW 和 LPD 为明文传输。
+- **本机数据**　新安装没有预设打印机地址。导入副本、预览、常用打印机和任务记录保存在应用私有目录。用“设置 → 清理文档与任务记录”可删除副本、预览和任务列表，保留原文件及打印机设置。系统打印服务可能单独维护队列。
+- **打印连接**　普通 IPP、RAW 和 LPD 明文传输。请使用可信网络，发送前核对目标。需要加密时，选择设备支持的 IPPS 队列。
+- **GitHub 自动更新**　无需登录或令牌。应用向 GitHub 请求发布信息和安装包，不会向 GitHub 上传文档、打印记录或打印机地址。默认在进入前台时每隔 12 小时检查一次，非计费 Wi-Fi 下可自动下载。可在设置中关闭或手动检查。下载后核对大小、SHA-256、包名、签名、版本和架构，安装由用户在系统中确认。升级后会移除旧版助手保存的本机更新凭据。若曾创建专用令牌，可在 GitHub 账号中撤销。
 
-“GitHub 自动更新”通过公开发布页检查版本，无需账号或访问令牌。应用仅向 GitHub 请求发布信息和安装包，不向 GitHub 上传文档、打印记录或打印机地址。前台启动时按 12 小时间隔检查，非计费 Wi-Fi 下可自动下载，也可以关闭或手动检查。下载后核对大小、SHA-256、包名、签名、版本和架构，安装由用户在系统中确认。升级后会移除旧版助手保存的本机更新凭据。若曾创建专用令牌，可在 GitHub 账号中撤销。
+## 用 AI 修复 Bug
+
+1. [Fork 项目](https://github.com/NNNNNNAAAAAA/lan-print-assistant/fork)或下载源码，在新分支中用 Codex 或其他 AI 编程工具打开项目。先用一份自制的空白表格、几行文字或简单图形复现问题。
+2. 记录应用版本、Android 版本、打印机型号、连接方式、文件类型、操作步骤和实际结果。**发给 AI 或公开到 [Issues](https://github.com/NNNNNNAAAAAA/lan-print-assistant/issues) 前，隐去 IP、主机名、序列号、证书指纹、用户名、文件名和文档内容。** 请勿分享原始日志、工作文件、令牌、签名密钥或密码。
+3. 让 AI 先写能复现问题的测试，再做小范围修改。检查代码差异，按[测试说明](qa/README.md)在模拟器和本机模拟打印机上验证。确认结果后再试印一页，欢迎提交 [Pull Request](https://github.com/NNNNNNAAAAAA/lan-print-assistant/pulls)。
+
+可以把下面的示例改成实际症状。示例仅用于说明如何提问。
+
+> 我用 Android 15 打开自制的三页 PDF，通过 IPP 只选第 2 页。预期只收到一页，实际收到三页。请先阅读 `qa/check_printers.py` 和 `PrintRoute.java`，尝试在本机模拟队列复现。找出原因后再做最小修改，验证只发送第 2 页且只提交一次。请列出改动、测试和仍需真机确认的内容。不要连接真实打印机。
 
 ## 构建和验证
 
-Windows 环境使用 PowerShell 7、JDK 21、Python 3.11+、Android SDK Platform 36 和 Build Tools 35.0.0。将 `ANDROID_HOME`、`JAVA_HOME` 和 `LANPRINT_KEYSTORE` 指向本地 SDK、JDK 和自己的 Android 密钥库，密钥别名为 `lanprint`。签名密码按提示输入，或仅在构建进程中设置 `LANPRINT_STORE_PASS` 和 `LANPRINT_KEY_PASS`。自签名包无法覆盖其他签名的安装包。
+在 Windows 上使用 PowerShell 7、JDK 21、Python 3.11+、Android SDK Platform 36 和 Build Tools 35.0.0。
 
-引擎为 [LibreOfficeKit Android 预编译资源](https://github.com/qscr/libre_office_kit_converter_plugin/releases/tag/v0.0.1)。将 `android_lok.tar.gz` 放在工程上级目录的 `.lanprint-deps` 中。构建脚本核对固定的 SHA-256。许可、源代码出处和字体说明见[开源声明](android/assets/licenses/NOTICE.txt)。APK 内同时附带本版使用的 LibreOfficeKit Java 源码。
+1. 让 `python.exe` 可从命令行运行。将 `ANDROID_HOME` 和 `JAVA_HOME` 分别指向 SDK 和 JDK。
+2. 从 [LibreOfficeKit Android 资源发布页](https://github.com/qscr/libre_office_kit_converter_plugin/releases/tag/v0.0.1)下载 `android_lok.tar.gz`，放在工程上级目录的 `.lanprint-deps` 中。构建脚本核对固定的 SHA-256。
+3. 将 `LANPRINT_KEYSTORE` 指向自己的 Android 密钥库，密钥别名为 `lanprint`。按提示输入密码，或仅在构建进程中设置 `LANPRINT_STORE_PASS` 和 `LANPRINT_KEY_PASS`。签名不同的 APK 无法直接覆盖安装。建议在独立模拟器上测试自己的版本。
+4. 在仓库根目录运行对应的命令，输出位于 `dist/`。
 
 ```powershell
 .\build-apk.ps1 -Flavor arm64
@@ -64,6 +88,12 @@ Windows 环境使用 PowerShell 7、JDK 21、Python 3.11+、Android SDK Platform
 .\build-apk.ps1 -Flavor qa
 ```
 
-`qa` 是可调试的 x86_64 模拟器包。发版时同时递增 versionName 和 versionCode，用相同签名打包，使用标签 `vX.Y.Z`，上传 `LAN-Print-Assistant-X.Y.Z-arm64.apk` 和 `LAN-Print-Assistant-X.Y.Z-mobile.apk`。客户端跳过草稿及预发布版本。
+`qa` 是可调试的 x86_64 模拟器包。[测试说明](qa/README.md)介绍了离线安卓模拟器、合成文件和本机模拟打印机的用法。真实 ARM 设备、具体打印机的出纸和翻面仍需逐台验证。内置 Office 引擎的原生库按 4 KiB 页对齐，16 KiB 页设备可能需要系统兼容模式。
 
-[测试说明](qa/README.md)记录了离线安卓模拟器、合成文件和本机打印接收器的验证方法。真实 ARM 设备、具体打印机的出纸和翻面仍需逐台验证。内置 Office 引擎的原生库按 4 KiB 页对齐，16 KiB 页设备可能需要系统兼容模式。
+自行发布分支版本时，请将 [GitHubReleases.java](android/src/cn/lanprint/assistant/GitHubReleases.java) 中的更新地址改为自己的仓库。递增 `versionName` 和 `versionCode`，用同一签名打包，使用标签 `vX.Y.Z`，上传 `LAN-Print-Assistant-X.Y.Z-arm64.apk` 和 `LAN-Print-Assistant-X.Y.Z-mobile.apk`。客户端跳过草稿及预发布版本。
+
+## 开源许可
+
+项目原创应用代码、构建脚本、测试和文档采用 [MIT 许可证](LICENSE)。可以使用、修改、分发和商用，复制或分发软件或其实质性部分时请保留版权和许可声明。
+
+[LibreOfficeKit Java 文件](android/src/org/libreoffice/kit)及其修改继续适用 [MPL 2.0](android/assets/licenses/MPL-2.0.txt)。APK 附带这些 Java 源码。Office 引擎、原生库、字体及其他第三方组件各自保留原有许可。详见[第三方声明](android/assets/licenses/NOTICE.txt)、[源码及版本记录](android/assets/licenses/SOURCE_PROVENANCE.json)和[字体清单](android/assets/licenses/BUNDLED_FONTS.json)。

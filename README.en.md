@@ -1,0 +1,99 @@
+# LAN Print Assistant · 局域网打印助手
+
+[简体中文](README.md) · **English** · [Latest release](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/latest) · [MIT license](LICENSE)
+
+Preview and print Word, Excel, PowerPoint, PDF, text files and photos from an Android phone on your local network. The app renders Office documents on the phone without a NAS, WPS or a cloud conversion service.
+
+**OpenAI Codex wrote the application code for this project.** If you find a bug, you can [use your preferred AI coding tool to fix it](#fixing-bugs-with-ai) in a local copy. Contributions are welcome, especially when they help others using the same printer.
+
+## Download and install
+
+Use an ARM phone running Android 8.0 or later. The interface in 0.4.1 is in Simplified Chinese. Both APKs have the same features. Install just one.
+
+| APK | Size | Which one to choose |
+| --- | ---: | --- |
+| [Download ARM64](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.4.1/LAN-Print-Assistant-0.4.1-arm64.apk) | 76.6 MiB | Recommended for most recent Android phones |
+| [Download universal ARM](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.4.1/LAN-Print-Assistant-0.4.1-mobile.apk) | 139.2 MiB | Supports 32-bit and 64-bit ARM. Choose this if unsure |
+
+The package name is `cn.lanprint.assistant`. Finish active print jobs before upgrading. The [release notes](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/tag/v0.4.1) include SHA-256 checksums for both files.
+
+## Print your first page
+
+1. Connect the phone to the printer’s network. Tap **管理打印机** (Manage printers). Check the model, address and queue before selecting a discovered printer. You can also choose **使用系统打印** (Use system printing) after previewing the file.
+2. Tap **选择手机文件** (Choose a file), or share a file from a file manager, photo gallery or messaging app.
+3. Check the preview. Jump to a page or zoom in with **全屏放大**. Fonts, graphics, page breaks and Excel print areas can differ from the desktop version. If the layout changes, try a PDF exported from the original application.
+4. Check **已检查预览，确认排版和打印范围** to approve the layout and page range. For a test, enter `1` in the page field, choose one copy and single-sided printing, and check the printer, paper and color settings. Tap **确认并打印** and confirm the destination. Enter `1,3-5` to print a range or leave the field blank for all pages.
+5. Check **任务** (Jobs) and the printer’s output tray. An accepted job may still be queued. If the connection drops or the reply is unclear, the app does not automatically resubmit. Check the printer before trying again.
+
+## Supported files
+
+| Type | Details |
+| --- | --- |
+| Word, Excel and PowerPoint | DOC, DOCX, XLS, XLSX, PPT and PPTX, rendered by LibreOfficeKit |
+| PDF | Page preview, zoom and page selection. Some print paths rasterize pages |
+| TXT and shared plain text | UTF-8, UTF-16 with a BOM and GB18030. Automatic wrapping and pagination, up to 2 MiB and 500 pages |
+| Photos | JPEG, PNG, WebP and BMP. HEIC/HEIF needs a compatible decoder on the phone |
+
+Import one file at a time, up to 100 MiB. Encrypted files are unsupported. For complex documents or limited cache space, try smaller batches.
+
+## Printers and connections
+
+| Connection | What to expect |
+| --- | --- |
+| IPP / IPPS | Reads model, formats, paper sizes, color and duplex capabilities. Chooses PDF, PWG Raster, Apple Raster, PostScript, PCL or single-page JPEG based on the printer’s response. IPPS checks the certificate and hostname by default |
+| RAW / LPD | Grayscale PostScript, PCL 5 or PCL 6 / XL. Check the printer’s configuration page for the language and LPD queue name. An open port alone does not confirm language support |
+| Android system printing | Uses Android’s built-in or vendor print service. The app passes only the selected pages. Choose the printer, copies and duplex mode again in Android’s print dialog. The selected service manages the job |
+
+- While the app is open, it looks for `_ipp._tcp`, `_ipps._tcp`, `_pdl-datastream._tcp` and `_printer._tcp` services via DNS-SD. Capability queries send no document. Guest Wi-Fi, client isolation and disabled service announcements can prevent discovery.
+- If the printer is missing, tap **手动添加** (Add manually) and enter its IP address, hostname or full queue URI such as `ipp://printer.local/ipp/print`. Check the printer’s documentation before configuring RAW or LPD.
+- Paper, duplex and color options depend on the printer and protocol. Raster output supports common equal horizontal and vertical resolutions up to 600 dpi, with a 512 MiB output limit per job. Try system printing for proprietary formats, authentication or unsupported media.
+- Under **设置 → 打印偏好与超时** (Settings → Print preferences and timeouts), choose default paper, screen and result notifications, discovery and connection timeouts, IPP query and transfer timeouts, or smaller raster bands.
+- For an HP LaserJet 1320N, **设置 → HP 1320N 专用连接** takes the printer address and RAW port (default `9100`). **保存并测试连接** checks the port without printing. The optional HP system print service also uses this address. Choosing another direct printer leaves the HP service address unchanged.
+
+## IPPS certificate warnings
+
+1. Tap **核对** next to the IPPS printer in **管理打印机**, or use **手动添加** and enter a full URI such as `ipps://printer.local:631/ipp/print`. Substitute the actual host, port and path. A bare IP address selects plain IPP.
+2. Tap **识别并保存** (Identify and save). For a self-signed, expired or mismatched certificate, check the address, validity period and complete SHA-256 fingerprint. Compare the fingerprint with the printer panel, a trusted configuration page or a value from your administrator. Cancel if you cannot verify it.
+3. If the entire fingerprint matches, check **我已核对完整指纹** and tap **仅信任这台打印机** (Trust only this printer). The app reconnects, queries capabilities and saves the fingerprint only after identification succeeds. This step sends no document.
+4. The saved fingerprint applies only to that host, port and queue. A certificate change stops the connection. In **管理打印机 → 管理证书**, review the replacement or revoke trust with **取消信任**. Removing a printer deletes its saved fingerprint. Other apps, Android’s trust store and GitHub updates are unaffected.
+
+## Privacy and updates
+
+- **On the phone.** A fresh installation has no preset printer address. Imported copies, previews, saved printers and job history stay in the app’s private storage. **设置 → 清理文档与任务记录** removes copies, previews and job history while keeping original files and printer settings. System print services can maintain separate queues.
+- **On the network.** Plain IPP, RAW and LPD send unencrypted data. Use a trusted network and verify the destination before sending. Select a supported IPPS queue for encryption.
+- **GitHub updates.** The app requests release metadata and APKs without a login or token. It sends no documents, job history or printer addresses to GitHub. By default it checks on foreground entry at 12-hour intervals and can download on unmetered Wi-Fi. You can disable this or check manually in Settings. It verifies size, SHA-256, package name, signature, version and CPU architecture before Android asks you to confirm installation. Upgrading removes saved legacy update credentials from the phone. You can revoke any dedicated token in your GitHub account.
+
+## Fixing bugs with AI
+
+1. [Fork this project](https://github.com/NNNNNNAAAAAA/lan-print-assistant/fork) or download the source. Open the project in Codex or another AI coding tool and work on a new branch. Try to reproduce the bug with a blank spreadsheet, a few lines of text or a simple drawing.
+2. Note the app and Android versions, printer model, connection type, file format, steps and actual result. **Before sharing with AI or posting in [Issues](https://github.com/NNNNNNAAAAAA/lan-print-assistant/issues), remove IP addresses, hostnames, serial numbers, certificate fingerprints, usernames, filenames and document contents.** Keep raw logs, work files, tokens, signing keys and passwords private.
+3. Ask the tool for a failing test and a focused fix. Review the diff, then follow the [test guide](qa/README.md) to check the change on an emulator with a local mock printer. Try one physical page only when ready. You can share your fix in a [pull request](https://github.com/NNNNNNAAAAAA/lan-print-assistant/pulls).
+
+Adapt this example to the symptoms you observed.
+
+> On Android 15, I open a synthetic three-page PDF and select only page 2 over IPP. I expect one page but the receiver gets all three. Read `qa/check_printers.py` and `PrintRoute.java`, then try to reproduce this on a local mock queue. Once you identify the cause, make a minimal fix. Verify that only page 2 arrives and that there is exactly one submission. Summarize the changes, tests and remaining hardware checks. Do not connect to a real printer.
+
+## Build and test
+
+On Windows, use PowerShell 7, JDK 21, Python 3.11+, Android SDK Platform 36 and Build Tools 35.0.0.
+
+1. Make `python.exe` available on your PATH. Set `ANDROID_HOME` to the SDK and `JAVA_HOME` to the JDK.
+2. Download `android_lok.tar.gz` from the [LibreOfficeKit Android resource release](https://github.com/qscr/libre_office_kit_converter_plugin/releases/tag/v0.0.1). Place it in `.lanprint-deps` in the parent directory of the checkout. The build verifies the pinned SHA-256.
+3. Set `LANPRINT_KEYSTORE` to your own Android keystore with the alias `lanprint`. Enter passwords when prompted or set `LANPRINT_STORE_PASS` and `LANPRINT_KEY_PASS` only for the build process. An APK signed with a different key cannot update an existing installation. Test your own builds on a separate emulator.
+4. From the repository root, run the command for your target. Output goes to `dist/`.
+
+```powershell
+.\build-apk.ps1 -Flavor arm64
+.\build-apk.ps1 -Flavor mobile
+.\build-apk.ps1 -Flavor qa
+```
+
+The `qa` build targets a debuggable x86_64 emulator. See the [test guide](qa/README.md) for offline tests with synthetic documents and local mock printers. Real ARM hardware, physical output and duplex orientation still need device-specific testing. The bundled Office libraries use 4 KiB page alignment. Devices with 16 KiB pages may require a compatibility mode.
+
+When publishing a fork, point [GitHubReleases.java](android/src/cn/lanprint/assistant/GitHubReleases.java) at your own repository. Increment `versionName` and `versionCode`, keep the signing key consistent, tag the release `vX.Y.Z` and upload `LAN-Print-Assistant-X.Y.Z-arm64.apk` and `LAN-Print-Assistant-X.Y.Z-mobile.apk`. The client skips drafts and pre-releases.
+
+## License
+
+The project’s original application code, build scripts, tests and documentation use the [MIT license](LICENSE). You may use, modify, distribute and sell them. Keep the copyright and permission notice in copies or substantial portions of the software.
+
+The [LibreOfficeKit Java files](android/src/org/libreoffice/kit) and their modifications remain under [MPL 2.0](android/assets/licenses/MPL-2.0.txt). The APK includes their source. Office libraries, fonts and other third-party components retain their own licenses. See the [third-party notices](android/assets/licenses/NOTICE.txt), [source and version records](android/assets/licenses/SOURCE_PROVENANCE.json) and [font inventory](android/assets/licenses/BUNDLED_FONTS.json).

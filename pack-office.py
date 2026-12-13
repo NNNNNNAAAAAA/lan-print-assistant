@@ -36,5 +36,9 @@ with tarfile.open(archive, "r|gz") as src, zipfile.ZipFile(
     for path in ["assets/share/registry/main.xcd", "assets/unpack/program/offapi.rdb"] + ["lib/"+a+"/liblo-native-code.so" for a in abis]:
         if path not in names:
             raise SystemExit("Missing runtime dependency: " + path)
+    license_path = "assets/licenses/LAN-Print-Assistant-MIT.txt"
+    if license_path in names:
+        raise SystemExit("Duplicate resource: " + license_path)
+    out.writestr(license_path, (root / "LICENSE").read_bytes())
     for file in (root/"android/src/org/libreoffice/kit").glob("*.java"):
         out.write(file, "assets/licenses/sources/org/libreoffice/kit/" + file.name)
