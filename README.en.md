@@ -2,20 +2,20 @@
 
 [简体中文](README.md) · **English** · [Latest release](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/latest) · [MIT license](LICENSE)
 
-Preview and print Word, Excel, PowerPoint, PDF, text files and photos from an Android phone on your local network. The app renders Office documents on the phone without a NAS, WPS or a cloud conversion service.
+Preview and print Word, Excel, PowerPoint, PDF, Markdown, tables, text files and photos from an Android phone on your local network. The app renders Office documents on the phone without a NAS, WPS or a cloud conversion service.
 
 **OpenAI Codex wrote the application code for this project.** If you find a bug, you can [use your preferred AI coding tool to fix it](#fixing-bugs-with-ai) in a local copy. Contributions are welcome, especially when they help others using the same printer.
 
 ## Download and install
 
-Use an ARM phone running Android 8.0 or later. The interface in 0.4.1 is in Simplified Chinese. Both APKs have the same features. Install just one.
+Use an ARM phone running Android 8.0 or later. The interface in 0.5.0 is in Simplified Chinese. Both APKs have the same features. Install just one.
 
 | APK | Size | Which one to choose |
 | --- | ---: | --- |
-| [Download ARM64](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.4.1/LAN-Print-Assistant-0.4.1-arm64.apk) | 76.6 MiB | Recommended for most recent Android phones |
-| [Download universal ARM](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.4.1/LAN-Print-Assistant-0.4.1-mobile.apk) | 139.2 MiB | Supports 32-bit and 64-bit ARM. Choose this if unsure |
+| [Download ARM64](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.5.0/LAN-Print-Assistant-0.5.0-arm64.apk) | 76.6 MiB | Recommended for most recent Android phones |
+| [Download universal ARM](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.5.0/LAN-Print-Assistant-0.5.0-mobile.apk) | 139.2 MiB | Supports 32-bit and 64-bit ARM. Choose this if unsure |
 
-The package name is `cn.lanprint.assistant`. Finish active print jobs before upgrading. The [release notes](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/tag/v0.4.1) include SHA-256 checksums for both files.
+The package name is `cn.lanprint.assistant`. Finish active print jobs before upgrading. The [release notes](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/tag/v0.5.0) include SHA-256 checksums for both files.
 
 ## Print your first page
 
@@ -31,10 +31,16 @@ The package name is `cn.lanprint.assistant`. Finish active print jobs before upg
 | --- | --- |
 | Word, Excel and PowerPoint | DOC, DOCX, XLS, XLSX, PPT and PPTX, rendered by LibreOfficeKit |
 | PDF | Page preview, zoom and page selection. Some print paths rasterize pages |
-| TXT and shared plain text | UTF-8, UTF-16 with a BOM and GB18030. Automatic wrapping and pagination, up to 2 MiB and 500 pages |
-| Photos | JPEG, PNG, WebP and BMP. HEIC/HEIF needs a compatible decoder on the phone |
+| Markdown | MD and Markdown files or text shared as Markdown. A4 layout with headings, lists, quotes, tables and wrapped code blocks. Check wide tables and import images separately |
+| Text and source | TXT, LOG, INI, JSON, XML, YAML, common source files and shared text. HTML prints as source. Lines wrap and paginate automatically |
+| CSV and TSV | Comma or tab separators. The first row repeats as a header. Leading zeros, quoted line breaks and literal formulas are preserved. Wide sheets split into column groups |
+| RTF and TIFF | Rich text and single or multi-page TIF or TIFF documents. Open one at a time and verify the page count |
+| Photos | JPEG, JFIF, PNG, WebP, BMP and GIF. HEIC, HEIF and AVIF require a compatible system decoder. Animations print the first frame |
+| 2D DXF (experimental) | For reference only. Scale is unreliable and lines, borders, layers or annotations can be lost. DWG is unsupported. For engineering drawings, export a PDF from CAD and verify the printed dimensions |
 
-Import one file at a time, up to 100 MiB. Encrypted files are unsupported. For complex documents or limited cache space, try smaller batches.
+**Photo layout**　Long-press in the file picker to select multiple pictures or share up to 12 photos from your gallery. Tap **裁剪、旋转与拼版**. Switch photos with **上张** and **下张**, drag corners to crop or drag inside to reposition. Place 1, 2, 4, 6 or 9 photos per sheet. Fit preserves the entire crop and fill trims edges. Both preserve proportions and page margins. Tap **应用并预览** and review the new page range. Originals stay unchanged.
+
+Select one document or a group of photos up to 100 MiB total. Text, Markdown, CSV and TSV accept UTF-8, UTF-16 with BOM or GB18030 and have a 2 MiB limit. Plain text, CSV and TSV allow up to 500 pages. Delimited tables allow up to 10,000 rows, 128 columns and 50,000 cells. Split very tall rows. DXF is limited to 20 MiB. Encrypted files are unsupported.
 
 ## Printers and connections
 

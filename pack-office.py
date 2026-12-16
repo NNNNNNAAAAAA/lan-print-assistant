@@ -32,7 +32,23 @@ with tarfile.open(archive, "r|gz") as src, zipfile.ZipFile(
             raise SystemExit("Duplicate resource: " + target)
         names.add(target)
         with src.extractfile(member) as stream, out.open(target, "w") as dest:
-            shutil.copyfileobj(stream, dest, length=1024*1024)
+            if target == "assets/share/registry/main.xcd":
+                # Set defaults in the mobile registry, without changing source documents.
+                data = stream.read()
+                for key, old, new in (
+                    (b"DisableMacrosExecution", b"<value>false</value>", b"<value>true</value>"),
+                    (b"BlockUntrustedRefererLinks", b"<value>false</value>", b"<value>true</value>"),
+                ):
+                    marker = b'ns0:name="' + key + b'"'
+                    if data.count(marker) != 1:
+                        raise SystemExit("Unexpected Office registry entry")
+                    start = data.index(marker)
+                    stop = data.index(b"</prop>", start)
+                    pos = data.index(old, start, stop)
+                    data = data[:pos] + new + data[pos + len(old):]
+                dest.write(data)
+            else:
+                shutil.copyfileobj(stream, dest, length=1024*1024)
     for path in ["assets/share/registry/main.xcd", "assets/unpack/program/offapi.rdb"] + ["lib/"+a+"/liblo-native-code.so" for a in abis]:
         if path not in names:
             raise SystemExit("Missing runtime dependency: " + path)

@@ -2,20 +2,20 @@
 
 **简体中文** · [English](README.en.md) · [最新版本](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/latest) · [MIT 许可证](LICENSE)
 
-用安卓手机在局域网内预览和打印 Word、Excel、PPT、PDF、TXT 和照片。Office 文档在手机上排版，无需 NAS、WPS 或云端转换。
+用安卓手机在局域网内预览和打印 Word、Excel、PPT、PDF、Markdown、表格、文本和照片。Office 文档在手机上排版，无需 NAS、WPS 或云端转换。
 
 **本项目的应用代码由 OpenAI Codex 编写。** 遇到 Bug，欢迎把源码下载到本地，[用自己习惯的 AI 编程工具动手修一修](#用-ai-修复-bug)。也欢迎分享修复，帮助使用相同打印机的人。
 
 ## 下载与安装
 
-适用于 Android 8.0 及以上的 ARM 手机。0.4.1 的应用界面为简体中文。两个安装包功能相同，选一个即可。
+适用于 Android 8.0 及以上的 ARM 手机。0.5.0 的应用界面为简体中文。两个安装包功能相同，选一个即可。
 
 | 安装包 | 大小 | 适用设备 |
 | --- | ---: | --- |
-| [下载 ARM64 版](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.4.1/LAN-Print-Assistant-0.4.1-arm64.apk) | 76.6 MiB | 大多数新款安卓手机，推荐优先选择 |
-| [下载 ARM 通用版](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.4.1/LAN-Print-Assistant-0.4.1-mobile.apk) | 139.2 MiB | 支持 32 位和 64 位 ARM，不确定时选这个 |
+| [下载 ARM64 版](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.5.0/LAN-Print-Assistant-0.5.0-arm64.apk) | 76.6 MiB | 大多数新款安卓手机，推荐优先选择 |
+| [下载 ARM 通用版](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.5.0/LAN-Print-Assistant-0.5.0-mobile.apk) | 139.2 MiB | 支持 32 位和 64 位 ARM，不确定时选这个 |
 
-包名为 `cn.lanprint.assistant`。升级前请先完成正在进行的打印任务。[发布页](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/tag/v0.4.1)列出了两个文件的 SHA-256 校验值。
+包名为 `cn.lanprint.assistant`。升级前请先完成正在进行的打印任务。[发布页](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/tag/v0.5.0)列出了两个文件的 SHA-256 校验值。
 
 ## 第一次打印
 
@@ -31,10 +31,16 @@
 | --- | --- |
 | Word、Excel、PowerPoint | DOC、DOCX、XLS、XLSX、PPT、PPTX，内置 LibreOfficeKit |
 | PDF | 逐页预览、放大和选页。部分打印路径会重新渲染为图片 |
-| TXT 和分享的文字 | UTF-8、带 BOM 的 UTF-16、GB18030，自动换行和分页。最多 2 MiB、500 页 |
-| 照片 | JPEG、PNG、WebP、BMP。HEIC/HEIF 需要手机具备对应解码能力 |
+| Markdown | MD、Markdown 文件和以 Markdown 类型分享的文字。A4 分页，支持标题、列表、引用、表格、代码块及换行。请检查过宽表格，图片请单独导入 |
+| 文本和源码 | TXT、LOG、INI、JSON、XML、YAML、常见源代码、分享的文字等。HTML 按源码打印。自动换行分页 |
+| CSV、TSV | 逗号或制表符分隔，第一行作为表头重复打印。保留前导零和带引号的换行，公式按原文打印。宽表会按列拆页 |
+| RTF、TIFF | RTF 富文本和单页或多页 TIF、TIFF，请单独导入并确认页数 |
+| 照片 | JPEG、JFIF、PNG、WebP、BMP、GIF。HEIC、HEIF 和 AVIF 取决于系统解码能力。动画仅打印首帧 |
+| 二维 DXF（试验） | 仅供看图，不能保证比例。线型、边框、图层和标注可能缺失。暂不支持 DWG，工程出图请使用 CAD 导出的 PDF 并核对成品尺寸 |
 
-每次导入一个文件，最大 100 MiB。暂不支持加密文件。复杂文档或缓存空间不足时，请缩小范围分批处理。
+**照片排版**　从文件选择器长按多选，或从相册分享最多 12 张照片。点“裁剪、旋转与拼版”，用上张、下张逐张调整，拖动四角裁剪，拖动框内移动。每页可排 1、2、4、6 或 9 张。完整显示会保留空白，裁剪铺满会截掉边缘，两者都保持比例并保留纸边。点“应用并预览”后重新核对页码。原图保持不变。
+
+每次选择一份文档或一组照片，合计不超过 100 MiB。纯文本、Markdown、CSV 和 TSV 各限 2 MiB，支持 UTF-8、带 BOM 的 UTF-16 和 GB18030。纯文本及 CSV、TSV 最多 500 页。分隔表格最多 1 万行、128 列、5 万个单元格，过高的行请拆分。DXF 限 20 MiB。暂不支持加密文件。
 
 ## 打印机和连接方式
 

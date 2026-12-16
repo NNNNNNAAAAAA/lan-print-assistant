@@ -21,14 +21,14 @@ import java.util.concurrent.atomic.AtomicReference;
 final class OfficeConverter {
     static final int RUN = 1, PROGRESS = 2, DONE = 3, FAILED = 4;
     static boolean supports(String filename) {
-        return filename != null && filename.toLowerCase(Locale.ROOT).matches("(?s).*\\.(docx?|xlsx?|pptx?)");
+        return filename != null && filename.toLowerCase(Locale.ROOT).matches("(?s).*\\.(docx?|xlsx?|pptx?|md|markdown|rtf|dxf|tiff?)");
     }
 
     static File convert(Context context, File source, String filename, DirectPrinter.Progress progress) throws Exception {
         if (Looper.myLooper() == Looper.getMainLooper()) throw new IllegalStateException("请在后台处理文档");
         Context app = context.getApplicationContext();
         if (!supports(filename) || !source.isFile() || !source.getCanonicalFile().getParentFile().equals(app.getCacheDir().getCanonicalFile()))
-            throw new IOException("请重新选择要打开的 Office 文件");
+            throw new IOException("请重新选择要打开的文件");
         File output = File.createTempFile("office-", ".pdf", app.getCacheDir());
         CountDownLatch finished = new CountDownLatch(1);
         AtomicReference<String> result = new AtomicReference<>();

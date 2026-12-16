@@ -17,6 +17,11 @@
     "archive_sha256": "7491b8de5ed3a9b5c01d7812fe869612559342bd6c5355a219666f30ac3a1f4e",
     "plugin_license": "MIT; original LibreOffice Java wrappers retain MPL-2.0"
   },
+  "registry_modification": {
+    "date": "2026-12-16",
+    "file": "assets/share/registry/main.xcd",
+    "description": "pack-office.py disables macros and blocks untrusted referer links in the embedded registry. The original source and notices retain upstream terms."
+  },
   "application_modification": {
     "date": "2026-12-12",
     "file": "org/libreoffice/kit/LibreOfficeKit.java",

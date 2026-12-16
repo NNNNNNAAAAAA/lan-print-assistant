@@ -64,15 +64,17 @@ public final class OfficeService extends Service {
                     || !src.getCanonicalFile().getParentFile().equals(getCacheDir().getCanonicalFile())
                     || !dst.getCanonicalFile().getParentFile().equals(getCacheDir().getCanonicalFile()))
                 throw new IOException("本地文件不可用，请重新导入");
-            checkOfficeFile(src);
+            if (!Formats.checkExtra(src)) checkOfficeFile(src);
             send(reply, OfficeConverter.PROGRESS, "正在启动手机排版引擎…");
             initialize();
             send(reply, OfficeConverter.PROGRESS, "正在排版文档，生成打印预览…");
             Document doc = office.documentLoad(src.getAbsolutePath());
             if (doc == null) throw new IOException("无法打开文档。请检查是否已加密、损坏或不受支持。");
-            try {
-                doc.saveAs(dst.getAbsolutePath(), "pdf", "");
-            } finally { doc.destroy(); }
+            if (Formats.markdown(Formats.ext(input))) exportMarkdown(doc,dst);
+            else {
+                try { doc.saveAs(dst.getAbsolutePath(), "pdf", ""); }
+                finally { doc.destroy(); }
+            }
             try (InputStream stream = new FileInputStream(dst)) {
                 byte[] magic = new byte[5];
                 if (stream.read(magic) != 5 || !"%PDF-".equals(new String(magic, StandardCharsets.US_ASCII)))
@@ -85,6 +87,49 @@ public final class OfficeService extends Service {
         } catch (LinkageError | RuntimeException | OutOfMemoryError e) {
             Log.e(TAG, "Local conversion failed", e);
             send(reply, OfficeConverter.FAILED, "本机排版失败，请检查手机可用空间、文档格式和大小。");
+        }
+    }
+
+    // Writer's mobile Markdown importer creates US Letter pages even on A4 devices.
+    // Reflow its own generated ODT with an A4 page style. Never rewrite a supplied Office file.
+    private void exportMarkdown(Document original,File dst) throws IOException {
+        File draft=null, adjusted=null;
+        try {
+            try {
+                draft=File.createTempFile("office-", ".odt",getCacheDir());
+                original.saveAs(draft.getAbsolutePath(),"odt","");
+            } finally { original.destroy(); }
+            adjusted=File.createTempFile("office-", ".odt",getCacheDir());
+            try(ZipFile zip=new ZipFile(draft);
+                java.util.zip.ZipOutputStream out=new java.util.zip.ZipOutputStream(new FileOutputStream(adjusted))) {
+                for(Enumeration<? extends ZipEntry> it=zip.entries();it.hasMoreElements();) {
+                    ZipEntry entry=it.nextElement();
+                    String name=entry.getName();
+                    out.putNextEntry(entry.getMethod()==ZipEntry.STORED?new ZipEntry(entry):new ZipEntry(name));
+                    try(InputStream in=zip.getInputStream(entry)) {
+                        if(name.equals("styles.xml")) {
+                            if(entry.getSize()<0 || entry.getSize()>8*1024*1024)throw new IOException("Markdown 样式过大。");
+                            byte[] data=new byte[(int)entry.getSize()];
+                            new DataInputStream(in).readFully(data);
+                            String xml=new String(data,StandardCharsets.UTF_8)
+                                    .replaceAll("fo:page-width=\"[^\"]*\"","fo:page-width=\"21cm\"")
+                                    .replaceAll("fo:page-height=\"[^\"]*\"","fo:page-height=\"29.7cm\"");
+                            out.write(xml.getBytes(StandardCharsets.UTF_8));
+                        } else {
+                            byte[] block=new byte[16384];
+                            for(int n;(n=in.read(block))!=-1;)out.write(block,0,n);
+                        }
+                    }
+                    out.closeEntry();
+                }
+            }
+            Document formatted=office.documentLoad(adjusted.getAbsolutePath());
+            if(formatted==null) throw new IOException("Markdown 排版失败，请检查文档。");
+            try { formatted.saveAs(dst.getAbsolutePath(),"pdf",""); }
+            finally { formatted.destroy(); }
+        } finally {
+            if(draft!=null)draft.delete();
+            if(adjusted!=null)adjusted.delete();
         }
     }
 
@@ -117,7 +162,7 @@ public final class OfficeService extends Service {
     private void initialize() throws IOException {
         if (office != null) return;
         File root = getDataDir();
-        File complete = new File(root, ".office-26.8-2");
+        File complete = new File(root, ".office-26.8-3");
         if (!complete.isFile() || !new File(root,"program/offapi.rdb").isFile()) {
             unpack("unpack", root);
             File fonts = new File(root, "etc/fonts/fonts.conf");
@@ -129,6 +174,7 @@ public final class OfficeService extends Service {
                 + "<oor:items xmlns:oor=\"http://openoffice.org/2001/registry\">"
                 + "<item oor:path=\"/org.openoffice.Office.Common/Security/Scripting\">"
                 + "<prop oor:name=\"DisableMacrosExecution\" oor:op=\"fuse\"><value>true</value></prop>"
+                + "<prop oor:name=\"BlockUntrustedRefererLinks\" oor:op=\"fuse\"><value>true</value></prop>"
                 + "</item></oor:items>").getBytes(StandardCharsets.UTF_8));
             complete.createNewFile();
         }

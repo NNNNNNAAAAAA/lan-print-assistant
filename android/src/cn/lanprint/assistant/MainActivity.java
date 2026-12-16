@@ -71,6 +71,7 @@ public class MainActivity extends Activity {
     private EditText pagesField,copiesField;
     private Spinner paperField,duplexField;
     private File source,pdf;
+    private PhotoLayout photos;
     private String name="";
     private int pageCount,page,tab;
     private volatile boolean destroyed;
@@ -85,6 +86,7 @@ public class MainActivity extends Activity {
         recoverJobs();
         if(b!=null){
             name=b.getString("name","");source=existing(b.getString("source",""));pdf=existing(b.getString("pdf",""));
+            if(source!=null && b.containsKey("photos"))photos=PhotoLayout.load(b.getBundle("photos"));
             office=b.getBoolean("office");reviewed=false;page=b.getInt("page");pageCount=b.getInt("count");tab=b.getInt("tab");
             if(pdf==null){page=0;pageCount=0;}else page=Math.max(0,Math.min(page,Math.max(0,pageCount-1)));
         }
@@ -98,6 +100,7 @@ public class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle b){
         saveParams();b.putString("name",name);if(source!=null)b.putString("source",source.getAbsolutePath());if(pdf!=null)b.putString("pdf",pdf.getAbsolutePath());
         b.putBoolean("office",office);
+        if(photos!=null)b.putBundle("photos",photos.save());
         b.putInt("page",page);b.putInt("count",pageCount);b.putInt("tab",tab);super.onSaveInstanceState(b);
     }
     @Override protected void onDestroy(){destroyed=true;printers.close();updates.close();worker.shutdown();super.onDestroy();}
@@ -166,7 +169,11 @@ public class MainActivity extends Activity {
     boolean idle(){if(busy||!runningId.isEmpty()){toast("正在处理，请稍候");return false;}return true;}
 
     private void printPage(){
-        LinearLayout pick=card("1  选择文件");pick.addView(text(source==null?"微信分享，或从下载目录导入":name,16,INK,source!=null));gap(pick,5);pick.addView(text("Word、Excel、PPT、PDF、TXT 和照片均可在手机上预览。",12,MUTED,false));gap(pick,12);full(pick,source==null?"选择手机文件":"更换文件",source==null,v->choose());
+        LinearLayout pick=card("1  选择文件");pick.addView(text(source==null?"微信分享，或从下载目录导入":name,16,INK,source!=null));gap(pick,5);pick.addView(text("Office、PDF、Markdown、文本、表格、TIFF、DXF 和照片。可多选 12 张照片拼版。",12,MUTED,false));gap(pick,12);full(pick,source==null?"选择手机文件":"更换文件",source==null,v->choose());
+        if(photos!=null){
+            gap(pick,10);
+            full(pick,"裁剪、旋转与拼版  ·  每页 "+PhotoLayout.COUNTS[photos.layout]+" 张",false,v->editPhotos());
+        }
         if(source!=null){gap(pick,10);full(pick,pdf==null?"生成本地预览":"重新生成预览",pdf==null,v->prepare());}
         if(pdf==null){
             printers.card(card(""));
@@ -174,11 +181,11 @@ public class MainActivity extends Activity {
             help.addView(text("在同一局域网内自动查找打印机。搜不到时，可手动添加，或在预览后使用手机的系统打印服务。\n\nOffice 在手机上排版，字体和分页可能有差异。首次试印建议选择一页。",14,MUTED,false));
             return;
         }
-        LinearLayout p=card("2  检查打印预览");p.addView(text(office?"本机排版结果可能与原应用不同。请检查中文、分页和 Excel 打印区域。":"文件在手机本地处理。请检查内容、分页和方向。",12,MUTED,false));gap(p,10);
+        LinearLayout p=card("2  检查打印预览");p.addView(text(Formats.hint(Formats.ext(name),office),12,MUTED,false));gap(p,10);
         preview=new ImageView(this);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);preview.setBackgroundColor(0xffecf0f0);p.addView(preview,new LinearLayout.LayoutParams(-1,dp(380)));
         LinearLayout controls=row();controls.addView(button("上一页",false,v->turn(-1)),new LinearLayout.LayoutParams(0,dp(48),1));pageLabel=text((page+1)+" / "+pageCount,14,MUTED,true);pageLabel.setGravity(Gravity.CENTER);controls.addView(pageLabel,new LinearLayout.LayoutParams(0,dp(48),1));controls.addView(button("下一页",false,v->turn(1)),new LinearLayout.LayoutParams(0,dp(48),1));gap(p,10);p.addView(controls);
         gap(p,8);LinearLayout inspect=row();inspect.addView(button("跳转页码",false,v->jumpPage()),new LinearLayout.LayoutParams(0,dp(48),1));LinearLayout.LayoutParams zoomParams=new LinearLayout.LayoutParams(0,dp(48),1);zoomParams.leftMargin=dp(8);inspect.addView(button("全屏放大",false,v->fullscreen()),zoomParams);p.addView(inspect);
-        reviewCheck=new CheckBox(this);reviewCheck.setText("已检查预览，确认排版和打印范围");reviewCheck.setTextColor(INK);reviewCheck.setTextSize(13);reviewCheck.setChecked(reviewed);reviewCheck.setEnabled(false);reviewCheck.setOnCheckedChangeListener((b,value)->{reviewed=value&&previewReady&&!rendering;syncPreviewControls();});p.addView(reviewCheck);
+        reviewCheck=new CheckBox(this);reviewCheck.setText(Formats.ext(name).equals("dxf")?"已核对图纸，了解打印比例不准确":"已检查预览，确认排版和打印范围");reviewCheck.setTextColor(INK);reviewCheck.setTextSize(13);reviewCheck.setChecked(reviewed);reviewCheck.setEnabled(false);reviewCheck.setOnCheckedChangeListener((b,value)->{reviewed=value&&previewReady&&!rendering;syncPreviewControls();});p.addView(reviewCheck);
         LinearLayout settings=card("3  设置并打印");
         printers.card(settings); gap(settings,14);
         Printer target=printers.current();
@@ -208,71 +215,202 @@ public class MainActivity extends Activity {
         systemButton.setEnabled(false);settings.addView(systemButton,new LinearLayout.LayoutParams(-1,dp(50)));gap(settings,9);
         settings.addView(text("系统打印只传递选中的页面。请在系统界面选择打印机、份数和单双面。直连任务不会自动重打。",12,MUTED,false));render();
     }
-    private void choose(){if(!idle())return;Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/pdf","text/plain","image/*","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.ms-powerpoint","application/vnd.openxmlformats-officedocument.presentationml.presentation"});startActivityForResult(i,PICK);}
+    private void choose(){
+        if(!idle()) return;
+        // File providers often report Markdown, DXF and logs as application/octet-stream.
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+        startActivityForResult(i,PICK);
+    }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
-        if(request==PICK&&result==RESULT_OK&&data!=null&&data.getData()!=null)
-            importUri(data.getData(),data.getType());
+        if(request==PICK && result==RESULT_OK && data!=null) importSelection(data,false);
     }
-    private void receive(Intent i){if(i==null)return;Uri u=null;if(Intent.ACTION_SEND.equals(i.getAction())){u=i.getParcelableExtra(Intent.EXTRA_STREAM);if(u==null&&i.getClipData()!=null&&i.getClipData().getItemCount()>0)u=i.getClipData().getItemAt(0).getUri();}else if(Intent.ACTION_VIEW.equals(i.getAction()))u=i.getData();if(u!=null)importUri(u,i.getType());
-        else if(Intent.ACTION_SEND.equals(i.getAction())&&"txt".equals(mimeExtension(i.getType()))){
-            CharSequence shared=i.getCharSequenceExtra(Intent.EXTRA_TEXT);
-            if(shared!=null&&idle())importText(shared.toString());
-        }
+    private void receive(Intent i){
+        if(i==null)return;
+        if(Intent.ACTION_SEND.equals(i.getAction()) || Intent.ACTION_SEND_MULTIPLE.equals(i.getAction())
+                || Intent.ACTION_VIEW.equals(i.getAction())) importSelection(i,true);
     }
-    private void importText(String text){
-        if(text.trim().isEmpty()){toast("分享的文字为空");return;}
-        documentVersion++;clearPreview();
+    private void importSelection(Intent intent,boolean shared){
+        if(!idle())return;
+        ArrayList<Uri> uris=new ArrayList<>();
+        String action=intent.getAction();
+        try {
+            if(Intent.ACTION_SEND_MULTIPLE.equals(action)){
+                ArrayList<Uri> list=intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+                if(list!=null)uris.addAll(list);
+            } else if(Intent.ACTION_SEND.equals(action)){
+                Uri file=intent.getParcelableExtra(Intent.EXTRA_STREAM);
+                if(file!=null)uris.add(file);
+            }
+            android.content.ClipData clip=intent.getClipData();
+            if(uris.isEmpty() && clip!=null && (!shared||!Intent.ACTION_VIEW.equals(action))){
+                for(int j=0;j<clip.getItemCount();j++){
+                    Uri u=clip.getItemAt(j).getUri();
+                    if(u!=null)uris.add(u);
+                }
+            }
+            if(uris.isEmpty() && intent.getData()!=null)uris.add(intent.getData());
+            if(uris.size()>PhotoLayout.MAX){toast("一次最多选择 "+PhotoLayout.MAX+" 张照片");return;}
+            if(uris.isEmpty()){
+                if(Intent.ACTION_SEND.equals(action)){
+                    CharSequence text=intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+                    if(text!=null)importText(text.toString(),Formats.markdown(mimeExtension(intent.getType())));
+                }
+                return;
+            }
+            for(Uri uri:uris) if(uri==null || (!"content".equals(uri.getScheme())&&!"file".equals(uri.getScheme()))){
+                toast("不支持的文件来源");return;
+            }
+            importFiles(uris,intent.getType());
+        } catch(RuntimeException e){ toast("分享的文件信息不完整，请从手机重新选择"); }
+    }
+    private void resetPages() {
         if(pagesField!=null)pagesField.setText("");
         prefs.edit().putString("pages","").putInt("paper",prefs.getInt("default_paper",prefs.getInt("paper",0))).apply();
+    }
+    private void imported(List<File> files,String title) {
+        documentVersion++;
+        clearPreview();
+        resetPages();
+        if(photos!=null)for(File old:photos.files)old.delete();
+        else if(source!=null)source.delete();
+        source=files.get(0);
+        photos=Formats.photo(Formats.ext(source.getName()))?new PhotoLayout(files):null;
+        name=title;
+        office=OfficeConverter.supports(name);
+        busy(false,"文件已导入，正在生成本机预览。");
+        showTab(0);
+        prepare();
+    }
+    private void importText(String text,boolean markdown){
+        if(text.trim().isEmpty()){toast("分享的文字为空");return;}
         busy(true,"正在导入分享的文字…");
         worker.execute(()->{
             File copy=null;
             try{
                 byte[] data=text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 if(data.length>TextDocument.LIMIT)throw new IOException("文字超过 2 MiB，请分段打印。");
-                copy=File.createTempFile("import-",".txt",getCacheDir());
+                String suffix=markdown?".md":".txt";
+                copy=File.createTempFile("import-",suffix,getCacheDir());
                 try(FileOutputStream output=new FileOutputStream(copy)){output.write(data);}
                 File result=copy;
-                ui(()->{
-                    if(source!=null)source.delete();
-                    source=result;name="分享的文字.txt";office=false;
-                    busy(false,"已导入分享的文字");showTab(0);prepare();
-                });
+                if(destroyed){result.delete();return;}
+                ui(()->imported(Collections.singletonList(result),"分享的文字"+suffix));
             }catch(Exception e){if(copy!=null)copy.delete();ui(()->fail("文字导入失败",e));}
         });
     }
-    private String ext(String s){return s.lastIndexOf('.')<0?"":s.substring(s.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);}
     private String mimeExtension(String mime){
         if(mime==null)return"";String m=mime.toLowerCase(Locale.ROOT).split(";",2)[0].trim();
-        switch(m){case"text/plain":return"txt";case"image/heic":return"heic";case"image/heif":return"heif";case"image/bmp":return"bmp";case"application/pdf":return"pdf";case"image/jpeg":return"jpg";case"image/png":return"png";case"image/webp":return"webp";case"application/msword":return"doc";case"application/vnd.openxmlformats-officedocument.wordprocessingml.document":return"docx";case"application/vnd.ms-excel":return"xls";case"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":return"xlsx";case"application/vnd.ms-powerpoint":return"ppt";case"application/vnd.openxmlformats-officedocument.presentationml.presentation":return"pptx";default:String value=MimeTypeMap.getSingleton().getExtensionFromMimeType(m);return value==null?"":value;}
+        switch(m){
+            case "text/markdown":case "text/x-markdown":case "application/markdown":return "md";
+            case "text/csv":case "application/csv":return "csv";
+            case "text/tab-separated-values":return "tsv";
+            case "application/rtf":case "text/rtf":return "rtf";
+            case "image/vnd.dxf":case "image/x-dxf":case "application/dxf":case "application/x-dxf":case "application/vnd.dxf":return "dxf";
+            case "image/tiff":return "tif";
+            case "image/avif":return "avif";
+            case "image/gif":return "gif";
+            case "application/xml":case "text/xml":return "xml";
+            case "application/json":return "json";
+            case "application/javascript":case "text/javascript":return "js";
+            case "application/yaml":case "text/yaml":return "yaml";
+            case"text/plain":return"txt";case"image/heic":return"heic";case"image/heif":return"heif";case"image/bmp":return"bmp";case"application/pdf":return"pdf";case"image/jpeg":return"jpg";case"image/png":return"png";case"image/webp":return"webp";case"application/msword":return"doc";case"application/vnd.openxmlformats-officedocument.wordprocessingml.document":return"docx";case"application/vnd.ms-excel":return"xls";case"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":return"xlsx";case"application/vnd.ms-powerpoint":return"ppt";case"application/vnd.openxmlformats-officedocument.presentationml.presentation":return"pptx";default:String value=MimeTypeMap.getSingleton().getExtensionFromMimeType(m);return m.startsWith("text/")&&(value==null||!Formats.supported("document."+value))?"txt":value==null?"":value;}
     }
-    private boolean supported(String filename){return Arrays.asList("pdf","png","jpg","jpeg","webp","bmp","heif","heic","txt").contains(ext(filename))||OfficeConverter.supports(filename);}
     private void clearPreview(){renderVersion++;previewReady=false;rendering=false;reviewed=false;page=0;pageCount=0;if(pdf!=null&&!pdf.equals(source))pdf.delete();pdf=null;if(preview!=null)preview.setImageDrawable(null);if(reviewCheck!=null)reviewCheck.setChecked(false);syncPreviewControls();}
-    private void importUri(Uri u,String mimeHint){
-        if(!idle())return;if(!"content".equals(u.getScheme())&&!"file".equals(u.getScheme())){toast("不支持的文件来源");return;}
-        if("file".equals(u.getScheme()))try{if(new File(u.getPath()).getCanonicalPath().startsWith(getApplicationInfo().dataDir+File.separator)){toast("不支持此文件来源");return;}}catch(Exception e){toast("无法读取文件地址");return;}
-        documentVersion++;clearPreview();if(pagesField!=null)pagesField.setText("");prefs.edit().putString("pages","").putInt("paper",prefs.getInt("default_paper",prefs.getInt("paper",0))).apply();
-        busy(true,"正在导入手机文件…");worker.execute(()->{File copied=null;try{
-            String n="";long size=-1;try(Cursor c=getContentResolver().query(u,new String[]{OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE},null,null,null)){if(c!=null&&c.moveToFirst()){int a=c.getColumnIndex(OpenableColumns.DISPLAY_NAME),b=c.getColumnIndex(OpenableColumns.SIZE);if(a>=0)n=c.getString(a);if(b>=0&&!c.isNull(b))size=c.getLong(b);}}catch(Exception ignored){}
-            if(n==null||n.isEmpty())n=u.getLastPathSegment();if(n==null||n.isEmpty())n="导入文档";n=new File(n).getName();
-            if(!supported(n)){String mime=null;try{mime=getContentResolver().getType(u);}catch(Exception ignored){}String inferred=mimeExtension(mime);if(inferred.isEmpty()||!supported("document."+inferred))inferred=mimeExtension(mimeHint);if(!inferred.isEmpty()&&supported("document."+inferred))n=n+"."+inferred;}
-            String extension=ext(n);if(!supported(n))throw new Exception("无法识别文件格式。支持 Word、Excel、PPT、PDF、TXT 和常见照片。请保留文件扩展名后重试。");if(size>LIMIT)throw new Exception("文件超过 100 MB");
-            copied=File.createTempFile("import-","."+extension,getCacheDir());try(InputStream in=getContentResolver().openInputStream(u);FileOutputStream out=new FileOutputStream(copied)){if(in==null)throw new Exception("文件没有可读取的内容");byte[]b=new byte[65536];long total=0;int count;while((count=in.read(b))!=-1){total+=count;if(total>LIMIT)throw new Exception("文件超过 100 MB");out.write(b,0,count);}if(total==0)throw new Exception("文件为空");}
-            final File result=copied;final String resultName=n;final boolean isOffice=OfficeConverter.supports(n);
-            if(destroyed){result.delete();return;}
-            ui(()->{if(source!=null&&!source.equals(result))source.delete();source=result;name=resultName;office=isOffice;pdf=null;page=0;pageCount=0;reviewed=false;busy(false,"文件已导入，正在生成本机预览。");showTab(0);prepare();});
-        }catch(Exception e){if(copied!=null)copied.delete();ui(()->{fail("导入失败",e);showTab(0);});}});
+    private void importFiles(List<Uri> uris,String mimeHint){
+        busy(true,"正在导入手机文件…");
+        worker.execute(()->{
+            List<File> files=new ArrayList<>();
+            String title=null;
+            long total=0;
+            try {
+                for(Uri u:uris){
+                    if("file".equals(u.getScheme())){
+                        String path=new File(u.getPath()).getCanonicalPath();
+                        if(!path.startsWith(android.os.Environment.getExternalStorageDirectory().getCanonicalPath()+File.separator))
+                            throw new IOException("请使用手机文件选择器打开此文件。");
+                    }
+                    String n=null;
+                    long size=-1;
+                    try(Cursor c=getContentResolver().query(u,new String[]{OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE},null,null,null)){
+                        if(c!=null&&c.moveToFirst()){
+                            int a=c.getColumnIndex(OpenableColumns.DISPLAY_NAME),b=c.getColumnIndex(OpenableColumns.SIZE);
+                            if(a>=0)n=c.getString(a);
+                            if(b>=0&&!c.isNull(b))size=c.getLong(b);
+                        }
+                    } catch(Exception ignored){}
+                    if(n==null||n.isEmpty())n=u.getLastPathSegment();
+                    if(n==null||n.isEmpty())n="导入文档";
+                    n=new File(n).getName();
+                    if(Formats.ext(n).equals("dwg"))throw new IOException("暂不支持 DWG，请从 CAD 导出 PDF 或二维 DXF。");
+                    if(!Formats.supported(n)){
+                        String mime=null;
+                        try{mime=getContentResolver().getType(u);}catch(Exception ignored){}
+                        String inferred=mimeExtension(mime);
+                        if(!Formats.supported("document."+inferred))inferred=mimeExtension(mimeHint);
+                        if(Formats.supported("document."+inferred))n=n+"."+inferred;
+                    }
+                    String ext=Formats.ext(n);
+                    if(!Formats.supported(n))throw new IOException("无法识别文件格式。请保留文件扩展名后重试。");
+                    if(uris.size()>1 && !Formats.photo(ext))throw new IOException("多选仅限普通照片。文档、DXF 和多页 TIFF 请单独打开。");
+                    long limit=Formats.limit(ext);
+                    if(size>limit)throw new IOException("单个文件限制为 "+(limit>>20)+" MiB。");
+                    if(size>LIMIT-total)throw new IOException("所选文件总计超过 100 MiB。");
+                    File copy=File.createTempFile("import-","."+ext,getCacheDir());
+                    files.add(copy);
+                    try(InputStream in=getContentResolver().openInputStream(u);FileOutputStream out=new FileOutputStream(copy)){
+                        if(in==null)throw new IOException("文件没有可读取的内容");
+                        byte[] buffer=new byte[65536];
+                        long length=0;
+                        int count;
+                        while((count=in.read(buffer))!=-1){
+                            length+=count;total+=count;
+                            if(length>limit||total>LIMIT)throw new IOException("文件超出大小限制，请拆分后重试。");
+                            out.write(buffer,0,count);
+                        }
+                        if(length==0) throw new IOException("文件为空。");
+                    }
+                    if(title==null)title=n;
+                }
+                final String label=files.size()==1?title:files.size()+" 张照片";
+                if(destroyed){for(File f:files)f.delete();return;}
+                ui(()->imported(files,label));
+            } catch(Exception ex){
+                for(File f:files)f.delete();
+                ui(()->fail("导入失败",ex));
+            }
+        });
+    }
+    private void editPhotos(){
+        if(!idle()||photos==null)return;
+        long before=documentVersion;
+        new PhotoEditor(this,photos,worker,changed->{
+            if(before!=documentVersion||!idle())return;
+            photos=changed;
+            documentVersion++;
+            resetPages();
+            prepare();
+        });
+    }
+    private File convertFile(File file,String title,PhotoLayout layout,long version) throws Exception {
+        if(layout!=null)return layout.render(this);
+        if(!OfficeConverter.supports(title))return DirectPrinter.prepareDocument(this,file,title);
+        File input=Formats.markdown(Formats.ext(title))?Formats.markdownCopy(file):file;
+        try {
+            return OfficeConverter.convert(this,input,input.getName(),m->ui(()->{if(documentVersion==version)message(m);}));
+        } finally { if(input!=file)input.delete(); }
     }
     private void prepare(){
         if(!idle()||source==null)return;final File f=source;final String n=name;final long version=documentVersion;clearPreview();
-        busy(true,office?"正在本机排版 Office，较大的文件可能需要稍候…":"正在手机本地生成预览…");
+        final PhotoLayout layout=photos;
+        busy(true,office?"正在本机排版，较大的文件可能需要稍候…":"正在手机本地生成预览…");
         worker.execute(()->{File converted=null;try{
-            converted=OfficeConverter.supports(n)?OfficeConverter.convert(this,f,n,m->ui(()->{if(documentVersion==version)message(m);})):DirectPrinter.prepareDocument(this,f,n);
+            converted=convertFile(f,n,layout,version);
             int count=DirectPrinter.pageCount(converted);if(count<1)throw new Exception("文件没有可打印页面");final File result=converted;
             if(destroyed){if(!result.equals(f))result.delete();return;}
             ui(()->{if(documentVersion!=version||source!=f){if(!result.equals(f))result.delete();return;}pdf=result;pageCount=count;page=0;reviewed=false;busy(false,"本机预览已生成，共 "+count+" 页。请检查排版。");showTab(0);});
-        }catch(Exception e){if(converted!=null&&!converted.equals(f))converted.delete();ui(()->{if(documentVersion!=version)return;clearPreview();fail("生成预览失败",e);showTab(0);});}});
+        }catch(Exception | OutOfMemoryError problem){Exception e=problem instanceof Exception?(Exception)problem:new IOException("手机内存不足，请缩小文件或减少照片数量。");if(converted!=null&&!converted.equals(f))converted.delete();ui(()->{if(documentVersion!=version)return;clearPreview();fail("生成预览失败",e);showTab(0);});}});
     }
     private void printSettings(){try{startActivity(new Intent(Settings.ACTION_PRINT_SETTINGS));}catch(Exception e){toast("请到手机设置中搜索“打印”，启用本应用的打印服务");}}
     private void syncPreviewControls(){
@@ -366,7 +504,7 @@ public class MainActivity extends Activity {
             boolean color=colorField.getSelectedItemPosition()==1;
             Printer target=printers.current();
             if(target==null){printers.manage();return;}
-            String details=name+"\n\n"+target.model+"\n"+target.address()+"\n"+target.protocolName()
+            String details=name+(Formats.ext(name).equals("dxf")?"\nDXF 仅供看图，不能按比例出图。":"")+"\n\n"+target.model+"\n"+target.address()+"\n"+target.protocolName()
                     +" · "+Printer.language(target.format)+"\n页码："+(pages.isEmpty()?"全部 "+pageCount+" 页":pages)
                     +"\n份数："+copies+"\n纸张："+paper+(target.isIpp()&&target.values("media-supported").isEmpty()?"（设备默认优先）":"")
                     +"\n"+duplexField.getSelectedItem()+" · "+(color?"彩色":"黑白")
@@ -449,7 +587,7 @@ public class MainActivity extends Activity {
         gap(o,14);o.addView(text("其他应用使用“局域网打印助手（HP）”时，会固定发送到下面设置的 HP 1320N，不随上方选择切换。",13,MUTED,false));
         gap(o,10);full(o,"HP 1320N 专用连接",false,v->printers.legacyDialog());
         LinearLayout info=card("本机版说明");
-        info.addView(text("版本 "+updates.version+"  ·  Android 8.0 及以上\n\nOffice、PDF、TXT 和照片在本机排版。单个文件最大 100 MiB，TXT 限 2 MiB、500 页。暂不支持加密文件。HEIC 取决于手机解码能力。\n\nOffice 的字体和复杂版式可能与原应用不同。请用全屏预览检查中文、分页和 Excel 打印区域。\n\n自动搜索依赖同一局域网的服务广播。部分老机型或厂商专用语言需要手动设置或系统打印服务。",13,MUTED,false));
+        info.addView(text("版本 "+updates.version+"  ·  Android 8.0 及以上\n\n文件总计限 100 MiB。TXT、代码、Markdown、CSV 和 TSV 各限 2 MiB。纯文本和分隔表格最多 500 页。支持 RTF 和多页 TIFF。DXF 限 20 MiB，仅供看图，暂不支持 DWG 和加密文件。\n\n照片可多选 12 张，支持 JPG、PNG、BMP、GIF、WebP、JFIF、HEIC、AVIF 等，动态图片取首帧。部分格式取决于手机解码能力。\n\nOffice 的字体和复杂版式可能与原应用不同。请用全屏预览检查中文、分页和 Excel 打印区域。\n\n自动搜索依赖同一局域网的服务广播。部分老机型或厂商专用语言需要手动设置或系统打印服务。",13,MUTED,false));
         gap(info,12);full(info,"开源软件与许可",false,v->showNotices());
     }
     private void clearLocalData(){
@@ -460,7 +598,7 @@ public class MainActivity extends Activity {
                 .setNegativeButton("取消",null).setPositiveButton("清理",(d,w)->{
                     if(!idle()||LanPrintService.hasActiveJob()||SystemPrint.active())return;
                     documentVersion++;clearPreview();
-                    source=null;name="";office=false;
+                    source=null;photos=null;name="";office=false;
                     busy(true,"正在清理本机打印数据…");
                     worker.execute(()->{
                         int failures=0;

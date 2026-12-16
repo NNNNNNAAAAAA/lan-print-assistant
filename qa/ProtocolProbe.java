@@ -43,10 +43,12 @@ public class ProtocolProbe extends Instrumentation {
     private PrintOptions options;
     private Context context;
     private boolean testNsd;
+    private boolean testPhotos;
 
     @Override public void onCreate(Bundle args) {
         super.onCreate(args);
         testNsd = "true".equals(args.getString("nsd"));
+        testPhotos = "true".equals(args.getString("photos"));
         start();
     }
 
@@ -61,7 +63,10 @@ public class ProtocolProbe extends Instrumentation {
             dir = new File(context.getCacheDir(),"protocol-qa");
             dir.mkdirs();
             options = new PrintOptions(context.getSharedPreferences("probe",Context.MODE_PRIVATE));
-            if (testNsd) {
+            if (testPhotos) {
+                photoSelection();
+                report.putString("result","PASS photos");
+            } else if (testNsd) {
                 exerciseNsd();
                 report.putString("result","PASS NSD");
             } else {
@@ -78,6 +83,36 @@ public class ProtocolProbe extends Instrumentation {
             report.putString("failure",android.util.Log.getStackTraceString(t));
             finish(0,report);
         }
+    }
+
+    private void photoSelection() throws Exception {
+        android.content.Intent data = new android.content.Intent();
+        android.content.ClipData clip = null;
+        int[] colors = {Color.RED,Color.GREEN,Color.BLUE,Color.YELLOW,Color.MAGENTA};
+        for (int i=0;i<colors.length;i++) {
+            File src = new File(context.getExternalFilesDir(null),"synthetic-"+i+".png");
+            android.graphics.Bitmap image = android.graphics.Bitmap.createBitmap(320,240,android.graphics.Bitmap.Config.ARGB_8888);
+            image.eraseColor(colors[i]);
+            try(FileOutputStream output=new FileOutputStream(src)){
+                image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,output);
+            } finally {image.recycle();}
+            android.net.Uri uri=android.net.Uri.fromFile(src);
+            if (clip==null) clip=android.content.ClipData.newRawUri("QA",uri);
+            else clip.addItem(new android.content.ClipData.Item(uri));
+        }
+        data.setClipData(clip);
+        MainActivity activity=(MainActivity)startActivitySync(new android.content.Intent(context,MainActivity.class)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+        runOnMainSync(()->activity.onActivityResult(MainActivity.PICK,android.app.Activity.RESULT_OK,data));
+        for(int i=0;i<100;i++){
+            File[] files=context.getCacheDir().listFiles((dir,name)->name.startsWith("lanprint-image-") && name.endsWith(".pdf"));
+            if(files!=null)for(File file:files) if(file.length()>0 && DirectPrinter.pageCount(file)==2) {
+                Files.copy(file.toPath(),new File(dir,"collage.pdf").toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                return;
+            }
+            Thread.sleep(150);
+        }
+        throw new AssertionError("Expected five photos on two pages");
     }
 
     private File sample() throws Exception {
@@ -144,17 +179,17 @@ public class ProtocolProbe extends Instrumentation {
 
     private void releases() throws Exception {
         String digest = "sha256:" + new String(new char[64]).replace('\0','a');
-        JSONObject mobile = new JSONObject().put("name","LAN-Print-Assistant-0.4.1-mobile.apk")
+        JSONObject mobile = new JSONObject().put("name","LAN-Print-Assistant-0.5.0-mobile.apk")
                 .put("state","uploaded").put("digest",digest).put("size",2048).put("id",9);
-        JSONObject compact = new JSONObject(mobile.toString()).put("id",10).put("name","LAN-Print-Assistant-0.4.1-arm64.apk");
+        JSONObject compact = new JSONObject(mobile.toString()).put("id",10).put("name","LAN-Print-Assistant-0.5.0-arm64.apk");
         JSONArray assets = new JSONArray().put(mobile);
-        JSONObject release = new JSONObject().put("draft",false).put("prerelease",false).put("tag_name","v0.4.1").put("assets",assets);
+        JSONObject release = new JSONObject().put("draft",false).put("prerelease",false).put("tag_name","v0.5.0").put("assets",assets);
         require(GitHubReleases.parseRelease(release,true).assetId == 9,"fallback");
         assets.put(compact);
         require(GitHubReleases.parseRelease(release,true).assetId == 10,"compact preference");
         require(GitHubReleases.parseRelease(release,false).assetId == 9,"mobile preference");
-        require(!GitHubReleases.parseRelease(release).newerThan("0.4.1"),"same version");
-        require(GitHubReleases.parseRelease(release).newerThan("0.4.0"),"public upgrade");
+        require(!GitHubReleases.parseRelease(release).newerThan("0.5.0"),"same version");
+        require(GitHubReleases.parseRelease(release).newerThan("0.4.1"),"public upgrade");
         require(GitHubReleases.parseRelease(release).newerThan("0.3.0"),"upgrade");
         compact.put("digest","invalid");
         try { GitHubReleases.parseRelease(release,true); throw new AssertionError("invalid hash"); }

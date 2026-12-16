@@ -20,7 +20,11 @@ Expected content: DOCX has an explicit page break between two Chinese/ASCII page
 
 For UI inspection use `qa-adb.ps1 shell uiautomator dump /sdcard/lanprint-qa-ui.xml` and `qa-adb.ps1 shell cat /sdcard/lanprint-qa-ui.xml`. Do not select or connect to a real phone, NAS or printer.
 
-## Verification for 0.4.1
+## Verification for 0.5.0
+
+- Run `check_extended.py` on the offline emulator. Its optional arguments `markdown`, `tables` and `graphics` select groups. It uses synthetic files to test Markdown pagination, long code lines, GB18030, quoted CSV, wide UTF-16 TSV, source files, RTF, multi-page TIFF, GIF, JFIF, rotation, cropping and a DXF label.
+- With the separate instrumentation APK below, run `qa/qa-adb.ps1 shell am instrument -w -e photos true cn.lanprint.probe/cn.lanprint.assistant.ProtocolProbe` then `check_collage.py`. The probe simulates five picker results. The Python check verifies both pages, image order and empty slots.
+
 
 - Run `check_formats.py` to import three encodings of Chinese text and shared text, verify a 145-line sample across pages, test JPEG orientation, PNG, BMP and WebP, and compare the PDF with the original bytes.
 - Run `register_legacy.py` after placing the samples from Apache POI in `qa/legacy`. See `legacy-sources.txt` for hashes. Run `check_office.py xlsx doc xls ppt docx pptx` followed by `check_preview.py`. The modern formats use synthesized multi-page samples, including a spreadsheet with a print area, computed sum, and different sheet orientations.

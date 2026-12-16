@@ -2,15 +2,9 @@ package cn.lanprint.assistant;
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Matrix;
-import android.graphics.Paint;
-import android.graphics.RectF;
-import android.graphics.pdf.PdfDocument;
 import android.graphics.pdf.PdfRenderer;
-import android.media.ExifInterface;
 import android.os.ParcelFileDescriptor;
 
 import java.io.BufferedOutputStream;
@@ -31,7 +25,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Local image/PDF preparation and one-shot PostScript Level 2 printing. */
 public final class DirectPrinter {
-    private static final long MAX_IMAGE_PIXELS = 4_000_000L;
     private static final long MAX_SPOOL_BYTES = 512L * 1024 * 1024;
     private static final int DPI = 150;
     private static final int MAX_RASTER_EDGE = 2200;
@@ -61,101 +54,11 @@ public final class DirectPrinter {
             pageCount(source);
             return source;
         }
-        if (name.endsWith(".txt")) return TextDocument.prepare(context, source);
-        if (!(name.endsWith(".jpg") || name.endsWith(".jpeg") || name.endsWith(".bmp")
-                || name.endsWith(".heic") || name.endsWith(".heif")
-                || name.endsWith(".png") || name.endsWith(".webp"))) {
-            throw new IOException("无法识别该图片格式，请选择 PDF、JPG、PNG 或 WebP。");
-        }
-
-        BitmapFactory.Options bounds = new BitmapFactory.Options();
-        bounds.inJustDecodeBounds = true;
-        BitmapFactory.decodeFile(source.getAbsolutePath(), bounds);
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-            throw new IOException("手机无法解码此图片，请另存为 JPG 或 PNG 后重试。");
-        }
-        BitmapFactory.Options options = new BitmapFactory.Options();
-        options.inSampleSize = 1;
-        while ((long) Math.ceil(bounds.outWidth / (double) options.inSampleSize)
-                * (long) Math.ceil(bounds.outHeight / (double) options.inSampleSize) > MAX_IMAGE_PIXELS
-                || Math.max(bounds.outWidth, bounds.outHeight) / options.inSampleSize > 8192) {
-            options.inSampleSize *= 2;
-        }
-        options.inPreferredConfig = Bitmap.Config.ARGB_8888;
-        Bitmap bitmap = BitmapFactory.decodeFile(source.getAbsolutePath(), options);
-        if (bitmap == null) throw new IOException("图片解码失败。");
-
-        PdfDocument document = new PdfDocument();
-        File output = null;
-        boolean completed = false;
-        try {
-            int orientation = ExifInterface.ORIENTATION_NORMAL;
-            try {
-                orientation = new ExifInterface(source.getAbsolutePath()).getAttributeInt(
-                        ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
-            } catch (IOException ignored) {
-                // Some supported image formats have no EXIF metadata.
-            }
-            Matrix transform = orientationMatrix(orientation);
-            if (!transform.isIdentity()) {
-                Bitmap oriented = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(),
-                        bitmap.getHeight(), transform, true);
-                if (oriented != bitmap) bitmap.recycle();
-                bitmap = oriented;
-            }
-            boolean landscape = bitmap.getWidth() > bitmap.getHeight();
-            int width = landscape ? 842 : 595;
-            int height = landscape ? 595 : 842;
-            PdfDocument.Page page = document.startPage(
-                    new PdfDocument.PageInfo.Builder(width, height, 1).create());
-            try {
-                Canvas canvas = page.getCanvas();
-                canvas.drawColor(Color.WHITE);
-                float scale = Math.min((width - 48f) / bitmap.getWidth(),
-                        (height - 48f) / bitmap.getHeight());
-                float w = bitmap.getWidth() * scale;
-                float h = bitmap.getHeight() * scale;
-                RectF destination = new RectF((width - w) / 2f, (height - h) / 2f,
-                        (width + w) / 2f, (height + h) / 2f);
-                canvas.drawBitmap(bitmap, null, destination, new Paint(Paint.FILTER_BITMAP_FLAG));
-            } finally {
-                document.finishPage(page);
-            }
-            output = File.createTempFile("lanprint-image-", ".pdf", context.getCacheDir());
-            try (FileOutputStream stream = new FileOutputStream(output)) {
-                document.writeTo(stream);
-            }
-            completed = true;
-            return output;
-        } finally {
-            document.close();
-            bitmap.recycle();
-            if (!completed && output != null) output.delete();
-        }
-    }
-
-    private static Matrix orientationMatrix(int orientation) {
-        float[] values;
-        switch (orientation) {
-            case ExifInterface.ORIENTATION_FLIP_HORIZONTAL:
-                values = new float[] {-1, 0, 0, 0, 1, 0, 0, 0, 1}; break;
-            case ExifInterface.ORIENTATION_ROTATE_180:
-                values = new float[] {-1, 0, 0, 0, -1, 0, 0, 0, 1}; break;
-            case ExifInterface.ORIENTATION_FLIP_VERTICAL:
-                values = new float[] {1, 0, 0, 0, -1, 0, 0, 0, 1}; break;
-            case ExifInterface.ORIENTATION_TRANSPOSE:
-                values = new float[] {0, 1, 0, 1, 0, 0, 0, 0, 1}; break;
-            case ExifInterface.ORIENTATION_ROTATE_90:
-                values = new float[] {0, -1, 0, 1, 0, 0, 0, 0, 1}; break;
-            case ExifInterface.ORIENTATION_TRANSVERSE:
-                values = new float[] {0, -1, 0, -1, 0, 0, 0, 0, 1}; break;
-            case ExifInterface.ORIENTATION_ROTATE_270:
-                values = new float[] {0, 1, 0, -1, 0, 0, 0, 0, 1}; break;
-            default: return new Matrix();
-        }
-        Matrix matrix = new Matrix();
-        matrix.setValues(values);
-        return matrix;
+        String ext = Formats.ext(name);
+        if (Formats.text(ext)) return TextDocument.prepare(context, source);
+        if (Formats.table(ext)) return TableDocument.prepare(context, source, ext);
+        if (Formats.photo(ext)) return new PhotoLayout(source).render(context);
+        throw new IOException("不支持此文件格式。");
     }
 
     public static int pageCount(File pdf) throws Exception {
