@@ -37,3 +37,7 @@ For UI inspection use `qa-adb.ps1 shell uiautomator dump /sdcard/lanprint-qa-ui.
 - For DNS-SD only, add `-e nsd true` to the instrumentation arguments on an isolated emulator network. This registers a temporary synthetic IPP service, discovers it with the Android NSD API and checks that capability queries do not submit any jobs. Restore the offline state before running other probes.
 
 All captures and emulator data stay outside the release. Passing simulated tests does not establish physical printer compatibility.
+
+## Bluetooth label checks for 0.6.0
+
+The default ProtocolProbe run uses synthetic PDF pages and a cropped image to verify persisted profiles, dimensions, rotation, row padding, black and white polarity, TSPL framing and cancellation in memory. It does not open a Bluetooth socket. Hardware tests should verify SPP pairing, a single label with a measured gap, continuous feed, orientation and barcode readability separately for each firmware.

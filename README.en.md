@@ -8,14 +8,14 @@ Preview and print Word, Excel, PowerPoint, PDF, Markdown, tables, text files and
 
 ## Download and install
 
-Use an ARM phone running Android 8.0 or later. The interface in 0.5.0 is in Simplified Chinese. Both APKs have the same features. Install just one.
+Use an ARM phone running Android 8.0 or later. The interface in 0.6.0 is in Simplified Chinese. Both APKs have the same features. Install just one.
 
 | APK | Size | Which one to choose |
 | --- | ---: | --- |
-| [Download ARM64](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.5.0/LAN-Print-Assistant-0.5.0-arm64.apk) | 76.6 MiB | Recommended for most recent Android phones |
-| [Download universal ARM](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.5.0/LAN-Print-Assistant-0.5.0-mobile.apk) | 139.2 MiB | Supports 32-bit and 64-bit ARM. Choose this if unsure |
+| [Download ARM64](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.6.0/LAN-Print-Assistant-0.6.0-arm64.apk) | 76.6 MiB | Recommended for most recent Android phones |
+| [Download universal ARM](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.6.0/LAN-Print-Assistant-0.6.0-mobile.apk) | 139.2 MiB | Supports 32-bit and 64-bit ARM. Choose this if unsure |
 
-The package name is `cn.lanprint.assistant`. Finish active print jobs before upgrading. The [release notes](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/tag/v0.5.0) include SHA-256 checksums for both files.
+The package name is `cn.lanprint.assistant`. Finish active print jobs before upgrading. The [release notes](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/tag/v0.6.0) include SHA-256 checksums for both files.
 
 ## Print your first page
 
@@ -55,6 +55,20 @@ Select one document or a group of photos up to 100 MiB total. Text, Markdown, CS
 - Paper, duplex and color options depend on the printer and protocol. Raster output supports common equal horizontal and vertical resolutions up to 600 dpi, with a 512 MiB output limit per job. Try system printing for proprietary formats, authentication or unsupported media.
 - Under **设置 → 打印偏好与超时** (Settings → Print preferences and timeouts), choose default paper, screen and result notifications, discovery and connection timeouts, IPP query and transfer timeouts, or smaller raster bands.
 - For an HP LaserJet 1320N, **设置 → HP 1320N 专用连接** takes the printer address and RAW port (default `9100`). **保存并测试连接** checks the port without printing. The optional HP system print service also uses this address. Choosing another direct printer leaves the HP service address unchanged.
+
+## Xprinter Bluetooth labels
+
+1. Pair the printer in Android settings. Use a Bluetooth-equipped XP-420B or an XP-P326B in TSPL label mode. Classic Bluetooth SPP is required. BLE-only devices are unsupported.
+2. Open **管理打印机 → 添加蓝牙标签机** (Manage printers → Add Bluetooth label printer). Allow Nearby devices on Android 12 or later. Select a paired address and tap the model. The app does not scan or request location. It stores the chosen address and settings locally per device.
+3. In **自定义标签尺寸** (Custom label size), swipe through presets or enter width and height in millimetres with one decimal place. Exclude the gap from height. Use 0 for continuous stock or enter the gap up to 25.4 mm. Margins are inside the printable area. Defaults are a 2 mm gap and a 1 mm margin.
+4. Each page becomes one label. Choose automatic or manual rotation and fit or crop to fill. Single photos use the original crop. Check the monochrome preview, especially text and barcodes on scaled pages. Try page 1 with one copy. Switch to a regular printer for Android system printing.
+
+| 203 dpi model | Width | Height in app | Maximum printable width | Default |
+| --- | --- | --- | --- | --- |
+| [XP-420B](https://www.xprinter.net/product/499.html) | 25.4–116 mm | 10–1778 mm | 108 mm | 100 × 150 mm |
+| [XP-P326B](https://www.xprinter.net/product/772.html) | 20–76 mm | 10–508 mm | 72 mm | 60 × 40 mm |
+
+The app limits minimum height to 10 mm and constrains wide labels to the print head width. Gap and continuous media are supported. Emulator tests cover layout and TSPL encoding. Physical pairing, feeding and alignment still need verification. Check partial output after interruptions and restart the printer if necessary. Jobs are never automatically resent.
 
 ## IPPS certificate warnings
 

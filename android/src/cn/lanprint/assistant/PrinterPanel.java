@@ -34,6 +34,7 @@ final class PrinterPanel implements PrinterSearch.Listener {
     private AlertDialog devices;
     private LinearLayout results;
     private Printer selected;
+    final LabelDialog labels;
     private boolean closed;
     private int manualRequest;
     private static final String[] MANUAL = {"自动识别 · IPP / IPPS","RAW · PostScript","RAW · PCL 5",
@@ -42,6 +43,10 @@ final class PrinterPanel implements PrinterSearch.Listener {
     PrinterPanel(MainActivity activity, SharedPreferences prefs) {
         this.a = activity; this.prefs = prefs;
         search = new PrinterSearch(a,prefs,this);
+        labels = new LabelDialog(a,address->{
+            for(Printer p:saved.values()) if(p.thermal()&&p.host.equals(address))return p;
+            return null;
+        },this::choose);
         if (!prefs.contains("printers_v4")) {
             Printer hp = legacy();
             if (hp != null) {
@@ -92,12 +97,13 @@ final class PrinterPanel implements PrinterSearch.Listener {
 
     @Override public void networkChanged() {
         manualRequest++;
-        a.invalidateNetwork();
+        if(selected==null||!selected.thermal())a.invalidateNetwork();
     }
 
     @Override public void changed() {
         if (closed) return;
-        if (searchStatus != null) searchStatus.setText(search.status());
+        if (searchStatus != null) searchStatus.setText(selected!=null&&selected.thermal()
+                ?"蓝牙直连，无需 Wi-Fi。打印时才连接设备。":search.status());
         if (deviceName != null) {
             deviceName.setText(selected == null ? "选择打印机" : selected.model);
             deviceInfo.setText(selected == null ? "也可以在预览后使用系统打印" : selected.address() + "\n" + selected.summary());
@@ -118,6 +124,11 @@ final class PrinterPanel implements PrinterSearch.Listener {
         a.gap(card,5);
         searchStatus = a.text("",12,TEAL,false);
         card.addView(searchStatus);
+        if(selected!=null&&selected.thermal()){
+            Printer current=selected;
+            a.gap(card,8);
+            card.addView(a.button("自定义标签尺寸",false,v->labels.edit(current)));
+        }
         changed();
     }
 
@@ -169,6 +180,9 @@ final class PrinterPanel implements PrinterSearch.Listener {
 
     private void updateList() {
         results.removeAllViews();
+        results.addView(a.button("添加蓝牙标签机",false,v->labels.paired()));
+        results.addView(a.text("芯烨 XP-420B 蓝牙版 / XP-P326B",12,MUTED,false));
+        a.gap(results,12);
         results.addView(a.text(search.status(),14,TEAL,true));
         a.gap(results,6);
         for (Printer p : search.list()) deviceRow(p,false);
@@ -199,6 +213,10 @@ final class PrinterPanel implements PrinterSearch.Listener {
             else a.toast(p.note);
         };
         info.setOnClickListener(select);
+        if(known&&p.thermal()){
+            a.gap(info,6);
+            info.addView(a.button("标签尺寸",false,v->labels.edit(p)));
+        }
         if (known && secure) {
             a.gap(info,6);
             Button review = a.button(p.certificate.isEmpty() ? "核对证书" : "管理证书",false,

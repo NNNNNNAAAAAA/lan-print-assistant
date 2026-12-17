@@ -8,14 +8,14 @@
 
 ## 下载与安装
 
-适用于 Android 8.0 及以上的 ARM 手机。0.5.0 的应用界面为简体中文。两个安装包功能相同，选一个即可。
+适用于 Android 8.0 及以上的 ARM 手机。0.6.0 的应用界面为简体中文。两个安装包功能相同，选一个即可。
 
 | 安装包 | 大小 | 适用设备 |
 | --- | ---: | --- |
-| [下载 ARM64 版](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.5.0/LAN-Print-Assistant-0.5.0-arm64.apk) | 76.6 MiB | 大多数新款安卓手机，推荐优先选择 |
-| [下载 ARM 通用版](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.5.0/LAN-Print-Assistant-0.5.0-mobile.apk) | 139.2 MiB | 支持 32 位和 64 位 ARM，不确定时选这个 |
+| [下载 ARM64 版](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.6.0/LAN-Print-Assistant-0.6.0-arm64.apk) | 76.6 MiB | 大多数新款安卓手机，推荐优先选择 |
+| [下载 ARM 通用版](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.6.0/LAN-Print-Assistant-0.6.0-mobile.apk) | 139.2 MiB | 支持 32 位和 64 位 ARM，不确定时选这个 |
 
-包名为 `cn.lanprint.assistant`。升级前请先完成正在进行的打印任务。[发布页](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/tag/v0.5.0)列出了两个文件的 SHA-256 校验值。
+包名为 `cn.lanprint.assistant`。升级前请先完成正在进行的打印任务。[发布页](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/tag/v0.6.0)列出了两个文件的 SHA-256 校验值。
 
 ## 第一次打印
 
@@ -55,6 +55,20 @@
 - 单面、双面和彩色取决于设备和所选协议。光栅输出支持常见的对称分辨率，最高 600 dpi，单次输出文件限制 512 MiB。打印机专用格式、登录认证或不兼容的纸张请使用系统打印。
 - “设置 → 打印偏好与超时”可设置默认纸张、亮屏和结果提示，调整搜索、连接、IPP 查询和发送超时，或为光栅任务选择更小分块。
 - 使用 HP LaserJet 1320N 时，可在“设置 → HP 1320N 专用连接”填写本机所在网络中的打印机地址和 RAW 端口（默认 `9100`）。“保存并测试连接”只测试端口，不会出纸。这个地址也供“局域网打印助手（HP）”系统打印服务使用。选择其他直连设备不会改变专用连接。
+
+## 芯烨蓝牙标签打印
+
+1. 在安卓蓝牙设置中配对打印机。需要经典蓝牙 SPP。XP-420B 须为选配蓝牙的版本，XP-P326B 请设为 TSPL 标签模式。仅有 BLE 的设备暂不支持。
+2. 打开“管理打印机 → 添加蓝牙标签机”。Android 12 及以上按提示允许“附近的设备”。选择已配对的地址，点选型号。应用不扫描周围设备，不申请定位权限。选中的地址和尺寸保存在手机上。
+3. 在“自定义标签尺寸”里横滑选常用规格，或按毫米填写宽和高，支持一位小数。高度不含纸间空隙。间隙可填 0–25.4 mm，连续纸填 0。边距从可打印区域算起。两台设备的设置分别保存。
+4. 每页打一张，自动旋转或指定方向。默认完整居中，铺满会裁边。单张照片直接使用裁剪区域。文档按整页缩放，小标签请检查文字和条码。保存后重新核对黑白预览，先试印第 1 页、1 份。选择普通打印机可切回系统打印。
+
+| 203 dpi 机型 | 可填纸宽 | 可填纸高 | 最大打印宽度 | 初始尺寸 |
+| --- | --- | --- | --- | --- |
+| [XP-420B](https://www.xprinter.net/product/499.html) | 25.4–116 mm | 10–1778 mm | 108 mm | 100 × 150 mm |
+| [XP-P326B](https://www.xprinter.net/product/772.html) | 20–76 mm | 10–508 mm | 72 mm | 60 × 40 mm |
+
+两款默认间隙 2 mm、边距 1 mm。应用将最低高度设为 10 mm。宽纸按打印头宽度限制内容，实际对齐受装纸位置影响。当前支持间隙纸和连续纸。蓝牙适配已做模拟测试，实体设备的连接、走纸和偏移仍需试印确认。中断后请核对出纸，必要时重启打印机，应用不会自动重发。
 
 ## 打印机证书报错时
 

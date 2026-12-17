@@ -28,6 +28,19 @@ final class Printer {
     static final String HP = "HP LaserJet 1320N";
     final String protocol, host, path, model, uuid, format, note;
     final String certificate;
+    static final String BT="bluetooth", TSPL="TSPL";
+    final LabelSpec label;
+
+    Printer(String address, LabelSpec label) {
+        if(!address.matches("([0-9A-F]{2}:){5}[0-9A-F]{2}")) throw new IllegalArgumentException("蓝牙地址无效");
+        this.label=label;
+        model=label.model;
+        protocol=BT; format=TSPL; host=address; port=0;
+        certificate=uuid=path=note="";
+        attrs=Collections.emptyMap();
+    }
+
+    boolean thermal(){return label!=null;}
     final int port;
     final Map<String,List<String>> attrs;
 
@@ -40,6 +53,7 @@ final class Printer {
             String format, Map<String,List<String>> attrs, String note, String certificate) {
         if (!certificate.isEmpty() && (!IPPS.equals(protocol) || !certificate.matches("[0-9A-F]{64}")))
             throw new IllegalArgumentException("证书指纹无效，请重新添加打印机");
+        this.label=null;
         this.certificate = certificate;
         this.protocol = protocol;
         this.host = validHost(host);
@@ -117,14 +131,15 @@ final class Printer {
     boolean isRaster() { return PWG.equals(format) || URF.equals(format); }
     boolean isPcl() { return PCL5.equals(format) || PCL6.equals(format); }
     boolean usable() { return !format.isEmpty() && note.isEmpty(); }
-    String authority() { return (host.contains(":") ? "[" + host + "]" : host) + ":" + port; }
+    String authority() { return thermal()?host:(host.contains(":") ? "[" + host + "]" : host) + ":" + port; }
     String uri() { return protocol + "://" + authority() + (LPD.equals(protocol) ? "/" : "") + path; }
     String key() { return uri() + "|" + (isIpp() ? "" : format); }
     String address() { return authority() + (LPD.equals(protocol) ? "/" : "") + path; }
-    String protocolName() { return protocol.toUpperCase(Locale.ROOT); }
+    String protocolName() { return thermal()?"蓝牙":protocol.toUpperCase(Locale.ROOT); }
 
     static String language(String format) {
         switch (format) {
+            case TSPL: return "TSPL";
             case PDF: return "PDF";
             case PS: return "PostScript";
             case PWG: return "PWG Raster";
@@ -162,6 +177,7 @@ final class Printer {
     }
 
     boolean side(int which) {
+        if(thermal()) return which==0;
         return isIpp() ? (values("sides-supported").isEmpty() ? which == 0
                 : has("sides-supported", SIDES[which])) : which == 0 || !has("duplex", "false");
     }
@@ -172,18 +188,22 @@ final class Printer {
     }
 
     String summary() {
+        if(thermal())return "蓝牙 · TSPL · 黑白单面\n"+label.summary();
         return protocolName() + (certificate.isEmpty() ? "" : " · 已核对指纹") + " · " + language(format) + (format.isEmpty() ? "" :
                 (color() ? " · 彩色" : " · 黑白") + (isIpp() ?
                         (side(1) || side(2) ? " · 双面" : " · 单面") : ""));
     }
 
     JSONObject json() throws Exception {
+        if(thermal())return new JSONObject().put("protocol",BT).put("host",host).put("model",model).put("label",label.json());
         return new JSONObject().put("protocol", protocol).put("host",host).put("port",port)
                 .put("path",path).put("model",model).put("uuid",uuid).put("format",format)
                 .put("attrs",new JSONObject(attrs)).put("certificateSha256",certificate);
     }
 
     static Printer load(JSONObject json) throws Exception {
+        if(BT.equals(json.getString("protocol")))return new Printer(json.getString("host"),
+                LabelSpec.load(json.getString("model"),json.getJSONObject("label")));
         Map<String,List<String>> fields = new LinkedHashMap<>();
         JSONObject obj = json.optJSONObject("attrs");
         if (obj != null) for (java.util.Iterator<String> it = obj.keys(); it.hasNext();) {

@@ -71,6 +71,8 @@ public class ProtocolProbe extends Instrumentation {
                 report.putString("result","PASS NSD");
             } else {
                 pdf = sample();
+                thermal();
+                report.putString("labels","PASS TSPL, profiles, rotation, preview, sizes and cancellation");
                 catalogue();
                 releases();
                 ipp();
@@ -134,6 +136,62 @@ public class ProtocolProbe extends Instrumentation {
         return src;
     }
 
+    private void thermal() throws Exception {
+        require(LabelDialog.detect("XP420B")==0 && LabelDialog.detect("XP P326B")==1,"device names");
+        require(LabelSpec.parse("25,4")==254 && LabelSpec.parse("72")==720,"millimetres");
+        for(String invalid:new String[]{"-1","1.11","1e4","1\r\nPRINT 2",""}){
+            try{LabelSpec.parse(invalid);throw new AssertionError("reject bad dimensions");}
+            catch(IllegalArgumentException expected){}
+        }
+        LabelSpec first=LabelSpec.defaults(LabelSpec.DESKTOP);
+        LabelSpec second=new LabelSpec(LabelSpec.MOBILE,605,401,0,10,1,false);
+        for(LabelSpec s:new LabelSpec[]{first,second}){
+            String fake=String.join(":",Collections.nCopies(6,s.large()?"AB":"CD"));
+            Printer p=new Printer(fake,s),loaded=Printer.load(p.json());
+            require(loaded.key().equals(p.key())&&loaded.label.summary().equals(s.summary())&&!loaded.side(1),"saved label");
+            ThermalRaster r=ThermalRaster.render(pdf,0,s,null,null);
+            require(r.stride==(s.large()?100:61)&&r.spec.rows()==(s.large()?1200:321),"hardware dimensions");
+            android.graphics.Bitmap image=r.preview();
+            require(image.getWidth()==s.paperDots()&&image.getHeight()==s.rows(),"preview size");
+            require(image.getPixel(0,0)==Color.WHITE&&image.getPixel(image.getWidth()/2,image.getHeight()/2)==Color.BLACK,"polarity");
+            image.recycle();
+            ByteArrayOutputStream stream=new ByteArrayOutputStream();
+            r.write(stream,3,m->{});
+            String header="SIZE "+(s.large()?"100 mm,150 mm":"60.5 mm,40.1 mm")+"\r\nGAP "+(s.large()?"2":"0")
+                    +" mm,0 mm\r\nDIRECTION 1,0\r\nREFERENCE 0,0\r\nCLS\r\nBITMAP 0,0,"+r.stride+","+s.rows()+",0,";
+            String packet=new String(stream.toByteArray(),StandardCharsets.ISO_8859_1);
+            require(packet.equals(header+new String(r.bits,StandardCharsets.ISO_8859_1)+"\r\nPRINT 1,3\r\n"),"TSPL framing");
+            if(!s.large())for(int y=0;y<s.rows();y++)require((r.bits[y*r.stride+60]&15)==15,"white padding");
+            stream.reset();
+            try{r.write(stream,1,m->{throw new java.util.concurrent.CancellationException();});throw new AssertionError("cancel");}
+            catch(java.util.concurrent.CancellationException expected){require(stream.size()==header.length(),"stop before PRINT");}
+            try{new LabelSpec(s.model,s.maxWidth()+1,300,0,0,0,false);throw new AssertionError("width");}
+            catch(IllegalArgumentException expected){}
+            try{new LabelSpec(s.model,500,s.maxHeight()+1,0,0,0,false);throw new AssertionError("height");}
+            catch(IllegalArgumentException expected){}
+            LabelSpec wide=new LabelSpec(s.model,s.maxWidth(),s.maxHeight(),0,0,2,true);
+            ThermalRaster extreme=ThermalRaster.render(pdf,0,wide,null,null);
+            require(extreme.stride==(s.large()?108:72)&&extreme.bits.length==extreme.stride*wide.rows(),"print head limit");
+        }
+        android.graphics.Bitmap src=android.graphics.Bitmap.createBitmap(120,80,android.graphics.Bitmap.Config.ARGB_8888);
+        src.eraseColor(Color.WHITE);
+        Paint black=new Paint();
+        new android.graphics.Canvas(src).drawRect(0,0,60,80,black);
+        File photo=new File(dir,"label.png");
+        try(FileOutputStream file=new FileOutputStream(photo)){src.compress(android.graphics.Bitmap.CompressFormat.PNG,100,file);}
+        src.recycle();
+        PhotoLayout layout=new PhotoLayout(photo);
+        layout.crops.get(0).set(0,0,.5f,1);
+        LabelSpec fill=new LabelSpec(second.model,500,300,0,0,1,true);
+        android.graphics.Bitmap result=ThermalRaster.render(pdf,0,fill,layout,null).preview();
+        require(result.getWidth()==400&&result.getHeight()==240&&result.getPixel(5,5)==Color.BLACK
+                && result.getPixel(394,234)==Color.BLACK,"label photo crop without document margins");
+        result.recycle();
+        LabelSpec rotated=new LabelSpec(second.model,605,401,0,10,2,false);
+        require(!Arrays.equals(ThermalRaster.render(pdf,0,rotated,null,null).bits,
+                ThermalRaster.render(pdf,0,second,null,null).bits),"rotation");
+    }
+
     private void catalogue() throws Exception {
         Map<String,String> txt = new HashMap<>();
         txt.put("ty","QA Printer"); txt.put("rp","custom/queue");
@@ -179,17 +237,17 @@ public class ProtocolProbe extends Instrumentation {
 
     private void releases() throws Exception {
         String digest = "sha256:" + new String(new char[64]).replace('\0','a');
-        JSONObject mobile = new JSONObject().put("name","LAN-Print-Assistant-0.5.0-mobile.apk")
+        JSONObject mobile = new JSONObject().put("name","LAN-Print-Assistant-0.6.0-mobile.apk")
                 .put("state","uploaded").put("digest",digest).put("size",2048).put("id",9);
-        JSONObject compact = new JSONObject(mobile.toString()).put("id",10).put("name","LAN-Print-Assistant-0.5.0-arm64.apk");
+        JSONObject compact = new JSONObject(mobile.toString()).put("id",10).put("name","LAN-Print-Assistant-0.6.0-arm64.apk");
         JSONArray assets = new JSONArray().put(mobile);
-        JSONObject release = new JSONObject().put("draft",false).put("prerelease",false).put("tag_name","v0.5.0").put("assets",assets);
+        JSONObject release = new JSONObject().put("draft",false).put("prerelease",false).put("tag_name","v0.6.0").put("assets",assets);
         require(GitHubReleases.parseRelease(release,true).assetId == 9,"fallback");
         assets.put(compact);
         require(GitHubReleases.parseRelease(release,true).assetId == 10,"compact preference");
         require(GitHubReleases.parseRelease(release,false).assetId == 9,"mobile preference");
-        require(!GitHubReleases.parseRelease(release).newerThan("0.5.0"),"same version");
-        require(GitHubReleases.parseRelease(release).newerThan("0.4.1"),"public upgrade");
+        require(!GitHubReleases.parseRelease(release).newerThan("0.6.0"),"same version");
+        require(GitHubReleases.parseRelease(release).newerThan("0.5.0"),"public upgrade");
         require(GitHubReleases.parseRelease(release).newerThan("0.3.0"),"upgrade");
         compact.put("digest","invalid");
         try { GitHubReleases.parseRelease(release,true); throw new AssertionError("invalid hash"); }
