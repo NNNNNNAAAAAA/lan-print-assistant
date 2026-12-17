@@ -8,14 +8,14 @@
 
 ## 下载与安装
 
-适用于 Android 8.0 及以上的 ARM 手机。0.6.0 的应用界面为简体中文。两个安装包功能相同，选一个即可。
+适用于 Android 8.0 及以上的 ARM 手机。0.6.1 的应用界面为简体中文。两个安装包功能相同，选一个即可。
 
 | 安装包 | 大小 | 适用设备 |
 | --- | ---: | --- |
-| [下载 ARM64 版](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.6.0/LAN-Print-Assistant-0.6.0-arm64.apk) | 76.6 MiB | 大多数新款安卓手机，推荐优先选择 |
-| [下载 ARM 通用版](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.6.0/LAN-Print-Assistant-0.6.0-mobile.apk) | 139.2 MiB | 支持 32 位和 64 位 ARM，不确定时选这个 |
+| [下载 ARM64 版](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.6.1/LAN-Print-Assistant-0.6.1-arm64.apk) | 76.6 MiB | 大多数新款安卓手机，推荐优先选择 |
+| [下载 ARM 通用版](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.6.1/LAN-Print-Assistant-0.6.1-mobile.apk) | 139.2 MiB | 支持 32 位和 64 位 ARM，不确定时选这个 |
 
-包名为 `cn.lanprint.assistant`。升级前请先完成正在进行的打印任务。[发布页](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/tag/v0.6.0)列出了两个文件的 SHA-256 校验值。
+包名为 `cn.lanprint.assistant`。升级前请先完成正在进行的打印任务。[发布页](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/tag/v0.6.1)列出了两个文件的 SHA-256 校验值。
 
 ## 第一次打印
 
@@ -55,6 +55,14 @@
 - 单面、双面和彩色取决于设备和所选协议。光栅输出支持常见的对称分辨率，最高 600 dpi，单次输出文件限制 512 MiB。打印机专用格式、登录认证或不兼容的纸张请使用系统打印。
 - “设置 → 打印偏好与超时”可设置默认纸张、亮屏和结果提示，调整搜索、连接、IPP 查询和发送超时，或为光栅任务选择更小分块。
 - 使用 HP LaserJet 1320N 时，可在“设置 → HP 1320N 专用连接”填写本机所在网络中的打印机地址和 RAW 端口（默认 `9100`）。“保存并测试连接”只测试端口，不会出纸。这个地址也供“局域网打印助手（HP）”系统打印服务使用。选择其他直连设备不会改变专用连接。
+
+## 打印匹配纸张的测试页
+
+在“打印”或“设置”的当前打印机卡片点 **打印测试页**。无需导入文件，已打开的文档会保留。预览后点“确认打印 1 张”才会发给直连设备，固定单面 1 份，独立于文档页码和份数。可在“任务”中核对结果。
+
+- **普通打印机** 选择可用的 A4、A5、A3、Letter、Legal 或 4×6 英寸纸型。预览以当前纸张或默认纸张为起点。检查距纸边 10 mm 的边框、中心十字、文字、刻度尺和灰阶或彩色色块。4×6 英寸使用 50 mm 测试尺，其他纸型为 100 mm。若 IPP 没有公布纸型，请核对设备默认纸张。
+- **蓝牙标签机** 先保存“自定义标签尺寸”。按当前设备的宽、高、边距和间隙生成一张黑白测试标签，按装纸方向输出。刻度间隔 1 mm，长刻度间隔 5 mm。可印区过小时只保留边框和中心十字。
+- **系统打印** 在“设置 → 用系统打印测试页”进入，未选直连设备时也可以直接点“打印测试页”。更改系统纸型会重新排版。请在系统中复核目标、份数和缩放，实际输出可能受驱动和打印机设置影响。
 
 ## 芯烨蓝牙标签打印
 

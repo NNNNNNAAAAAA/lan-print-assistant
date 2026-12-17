@@ -23,6 +23,19 @@ final class ThermalRaster {
 
     private interface Draw { void band(Bitmap bitmap,Rect clip,Matrix matrix); }
 
+    static ThermalRaster testPage(LabelSpec spec){
+        ThermalRaster raster=new ThermalRaster(spec);
+        int w=spec.printDots(),h=spec.rows(),m=LabelSpec.dots(spec.margin);
+        raster.bands(m,(band,clip,matrix)->{
+            Canvas canvas=new Canvas(band);
+            canvas.clipRect(clip);
+            canvas.concat(matrix);
+            canvas.translate(m,m);
+            TestPage.label(canvas,spec,w-2*m,h-2*m);
+        },new Matrix(),null);
+        return raster;
+    }
+
     static ThermalRaster render(File file,int page,LabelSpec spec,PhotoLayout photos,
                                 DirectPrinter.Progress progress) throws IOException {
         ThermalRaster raster=new ThermalRaster(spec);
@@ -64,6 +77,11 @@ final class ThermalRaster {
         base.postRotate(angle);
         base.postScale(scale,scale);
         base.postTranslate(w/2f,h/2f);
+        bands(m,draw,base,progress);
+    }
+
+    private void bands(int m,Draw draw,Matrix base,DirectPrinter.Progress progress){
+        int w=spec.printDots(),h=spec.rows();
         Bitmap band=Bitmap.createBitmap(w,Math.min(h,256),Bitmap.Config.ARGB_8888);
         int[] pixels=new int[w];
         try{

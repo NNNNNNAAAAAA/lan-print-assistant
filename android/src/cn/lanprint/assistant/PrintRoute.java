@@ -18,6 +18,12 @@ final class PrintRoute {
 
     static synchronized DirectPrinter.Result print(File pdf, Printer selected, PrintOptions settings,
             String range, int copies, String paper, String duplex, boolean color, DirectPrinter.Progress progress) throws Exception {
+        return print(pdf,selected,settings,range,copies,paper,duplex,color,progress,false);
+    }
+
+    static synchronized DirectPrinter.Result print(File pdf, Printer selected, PrintOptions settings,
+            String range, int copies, String paper, String duplex, boolean color, DirectPrinter.Progress progress,
+            boolean test) throws Exception {
         int pageCount = DirectPrinter.pageCount(pdf);
         int[] pages = DirectPrinter.parsePages(range,pageCount);
         int medium = Arrays.asList(Printer.PAPERS).indexOf(paper);
@@ -33,6 +39,7 @@ final class PrintRoute {
             if (!p.note.isEmpty()) throw new IOException(p.note);
         }
         validate(p,copies,medium,side,color);
+        if(test&&(pageCount!=1||copies!=1||side!=0))throw new IOException("测试页仅支持单页、单面、1 份。");
         int localCopies = p.isIpp() ? 1 : copies;
         File data = null;
         try {
@@ -46,9 +53,9 @@ final class PrintRoute {
                     break;
                 case Printer.JPEG: data = PageOutput.selected(pdf,pages,color,true,progress); break;
                 case Printer.PWG: case Printer.URF: case Printer.PCL5: case Printer.PCL6:
-                    data = PageOutput.raster(pdf,p,pages,localCopies,medium,side,color,settings.band,progress); break;
+                    data = PageOutput.raster(pdf,p,pages,localCopies,medium,side,color,settings.band,progress,test); break;
                 case Printer.PS:
-                    data = DirectPrinter.createPostScript(pdf,range,localCopies,paper,duplex,progress,!p.isIpp()); break;
+                    data = DirectPrinter.createPostScript(pdf,range,localCopies,paper,duplex,progress,!p.isIpp(),test); break;
                 default: throw new IOException("未识别打印语言，请改用系统打印。");
             }
             progress.update("准备连接 " + p.address() + "…");

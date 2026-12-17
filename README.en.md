@@ -8,14 +8,14 @@ Preview and print Word, Excel, PowerPoint, PDF, Markdown, tables, text files and
 
 ## Download and install
 
-Use an ARM phone running Android 8.0 or later. The interface in 0.6.0 is in Simplified Chinese. Both APKs have the same features. Install just one.
+Use an ARM phone running Android 8.0 or later. The interface in 0.6.1 is in Simplified Chinese. Both APKs have the same features. Install just one.
 
 | APK | Size | Which one to choose |
 | --- | ---: | --- |
-| [Download ARM64](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.6.0/LAN-Print-Assistant-0.6.0-arm64.apk) | 76.6 MiB | Recommended for most recent Android phones |
-| [Download universal ARM](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.6.0/LAN-Print-Assistant-0.6.0-mobile.apk) | 139.2 MiB | Supports 32-bit and 64-bit ARM. Choose this if unsure |
+| [Download ARM64](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.6.1/LAN-Print-Assistant-0.6.1-arm64.apk) | 76.6 MiB | Recommended for most recent Android phones |
+| [Download universal ARM](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.6.1/LAN-Print-Assistant-0.6.1-mobile.apk) | 139.2 MiB | Supports 32-bit and 64-bit ARM. Choose this if unsure |
 
-The package name is `cn.lanprint.assistant`. Finish active print jobs before upgrading. The [release notes](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/tag/v0.6.0) include SHA-256 checksums for both files.
+The package name is `cn.lanprint.assistant`. Finish active print jobs before upgrading. The [release notes](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/tag/v0.6.1) include SHA-256 checksums for both files.
 
 ## Print your first page
 
@@ -55,6 +55,14 @@ Select one document or a group of photos up to 100 MiB total. Text, Markdown, CS
 - Paper, duplex and color options depend on the printer and protocol. Raster output supports common equal horizontal and vertical resolutions up to 600 dpi, with a 512 MiB output limit per job. Try system printing for proprietary formats, authentication or unsupported media.
 - Under **设置 → 打印偏好与超时** (Settings → Print preferences and timeouts), choose default paper, screen and result notifications, discovery and connection timeouts, IPP query and transfer timeouts, or smaller raster bands.
 - For an HP LaserJet 1320N, **设置 → HP 1320N 专用连接** takes the printer address and RAW port (default `9100`). **保存并测试连接** checks the port without printing. The optional HP system print service also uses this address. Choosing another direct printer leaves the HP service address unchanged.
+
+## Print a test page at the selected size
+
+Tap **打印测试页** (Print test page) on the printer card in Print or Settings. No file is required. The current document stays open. Direct submission requires confirmation and sends one single-sided copy regardless of the document range and copies. Check Tasks after sending.
+
+- **Standard printers** start with the current or preferred supported paper. Select A4, A5, A3, Letter, Legal or 4×6 inches as available. Inspect the 10 mm border inset, centre mark, text, grey or colour patches and ruler. The ruler measures 50 mm on 4×6 and 100 mm on the other sheets. Check the device default if IPP does not report media.
+- **Bluetooth labels** use the saved width, height, margin and gap in the feed orientation. Ticks are 1 mm apart with longer marks every 5 mm. Very small printable areas show only the frame and centre mark.
+- **Android printing** is available under **设置 → 用系统打印测试页** or from the test button with no direct printer selected. The page adapts to the system paper selection. Check the destination, copy count and driver scaling in the system dialog.
 
 ## Xprinter Bluetooth labels
 

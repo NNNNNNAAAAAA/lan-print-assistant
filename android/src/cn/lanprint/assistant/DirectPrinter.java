@@ -136,11 +136,11 @@ public final class DirectPrinter {
     /** Offline preparation hook. The caller owns and must delete the returned private spool. */
     public static File createPostScript(File pdf, String pages, int copies, String paper,
             String duplex, Progress callback) throws Exception {
-        return createPostScript(pdf,pages,copies,paper,duplex,callback,true);
+        return createPostScript(pdf,pages,copies,paper,duplex,callback,true,false);
     }
 
     static File createPostScript(File pdf, String pages, int copies, String paper,
-            String duplex, Progress callback, boolean raw) throws Exception {
+            String duplex, Progress callback, boolean raw, boolean test) throws Exception {
         if (copies < 1 || copies > 99) throw new IllegalArgumentException("份数必须是 1 至 99。");
         int[] size = paperSize(paper);
         int duplexMode = duplexMode(duplex);
@@ -149,7 +149,7 @@ public final class DirectPrinter {
         boolean completed = false;
         try {
             progress(callback, "正在本机生成灰度打印数据…");
-            writePostScript(pdf, spool, selected, copies, size, duplexMode, callback, raw);
+            writePostScript(pdf, spool, selected, copies, size, duplexMode, callback, raw, test);
             completed = true;
             return spool;
         } finally {
@@ -210,7 +210,7 @@ public final class DirectPrinter {
     }
 
     private static void writePostScript(File pdf, File spool, int[] selected, int copies,
-            int[] size, int duplex, Progress callback, boolean raw) throws Exception {
+            int[] size, int duplex, Progress callback, boolean raw, boolean test) throws Exception {
         try (ParcelFileDescriptor descriptor = ParcelFileDescriptor.open(pdf,
                 ParcelFileDescriptor.MODE_READ_ONLY);
              PdfRenderer renderer = new PdfRenderer(descriptor);
@@ -243,7 +243,7 @@ public final class DirectPrinter {
                 try {
                     bitmap.eraseColor(Color.WHITE);
                     try (PdfRenderer.Page page = renderer.openPage(sourcePage)) {
-                        float normal = Math.min(1f, Math.min((size[0] - 36f) / page.getWidth(),
+                        float normal = test ? 1f : Math.min(1f, Math.min((size[0] - 36f) / page.getWidth(),
                                 (size[1] - 36f) / page.getHeight()));
                         float rotated = Math.min(1f, Math.min((size[0] - 36f) / page.getHeight(),
                                 (size[1] - 36f) / page.getWidth()));

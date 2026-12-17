@@ -41,3 +41,7 @@ All captures and emulator data stay outside the release. Passing simulated tests
 ## Bluetooth label checks for 0.6.0
 
 The default ProtocolProbe run uses synthetic PDF pages and a cropped image to verify persisted profiles, dimensions, rotation, row padding, black and white polarity, TSPL framing and cancellation in memory. It does not open a Bluetooth socket. Hardware tests should verify SPP pairing, a single label with a measured gap, continuous feed, orientation and barcode readability separately for each firmware.
+
+## Test page checks for 0.6.1
+
+ProtocolProbe checks single-page geometry for all six supported paper sizes and exercises A5 through seven local IPP document formats. Six label configurations cover edge marks, centre, margins, white padding, gap and single-copy TSPL framing. The test only uses a loopback queue and in-memory label streams. Measure the ruler, alignment and feeding separately on physical equipment.

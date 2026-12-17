@@ -38,7 +38,7 @@ final class PageOutput {
     }
 
     static File raster(File pdf, Printer p, int[] pages, int copies, int paper, int side, boolean color,
-            int band, DirectPrinter.Progress progress) throws Exception {
+            int band, DirectPrinter.Progress progress, boolean test) throws Exception {
         File spool = File.createTempFile("lanprint-raster-",".bin",pdf.getParentFile());
         boolean complete = false;
         int pad = side != 0 && pages.length % 2 == 1 ? 1 : 0;
@@ -69,6 +69,13 @@ final class PageOutput {
                         if (mobile != null) flip = mobile.page(i); else legacy.page(i);
                         try (PdfRenderer.Page page = blank ? null : renderer.openPage(pages[pos])) {
                             Matrix fit = blank ? null : fit(page,width,height,margin,flip[0],flip[1]);
+                            if(test&&!blank){
+                                // Test artwork already has a 10 mm inset. Keep its physical scale even
+                                // on a PCL 5 canvas that omits the unprintable left and right strips.
+                                int[] full=mobile==null?size:MobileRaster.dimensions(paper,mobile.dpi);
+                                fit.setScale(full[0]/(float)page.getWidth(),full[1]/(float)page.getHeight());
+                                fit.postTranslate((width-full[0])/2f,0);
+                            }
                             for (int top=0; top<height; top+=band) {
                                 checkSize(spool);
                                 if (top % (band*8) == 0) progress.update(label + " · " + (top * 100 / height) + "%");

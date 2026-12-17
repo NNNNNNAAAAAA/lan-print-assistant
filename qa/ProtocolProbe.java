@@ -71,6 +71,8 @@ public class ProtocolProbe extends Instrumentation {
                 report.putString("result","PASS NSD");
             } else {
                 pdf = sample();
+                testPages();
+                report.putString("testPages","PASS 6 paper sizes, 6 labels and 7 IPP formats");
                 thermal();
                 report.putString("labels","PASS TSPL, profiles, rotation, preview, sizes and cancellation");
                 catalogue();
@@ -134,6 +136,56 @@ public class ProtocolProbe extends Instrumentation {
             doc.writeTo(stream);
         } finally { doc.close(); }
         return src;
+    }
+
+    private void testPages() throws Exception {
+        android.print.PrintAttributes.MediaSize a5=android.print.PrintAttributes.MediaSize.ISO_A5;
+        require(SystemPrint.testTitle(a5).equals(TestPage.title("A5")),"system A5 nominal size");
+        require(SystemPrint.testTitle(a5.asLandscape()).contains("210 × 148 mm"),"landscape A5");
+        int[][] points={{595,842},{420,595},{612,792},{842,1191},{612,1008},{288,432}};
+        String[] mm={"210 × 297","148 × 210","215.9 × 279.4","297 × 420","215.9 × 355.6","101.6 × 152.4"};
+        for(int i=0;i<points.length;i++){
+            String paper=Printer.PAPERS[i];
+            require(TestPage.dimensions(paper).equals(mm[i]+" mm"),"paper units");
+            File file=TestPage.pdf(dir,paper,i%2==0);
+            try(android.os.ParcelFileDescriptor fd=android.os.ParcelFileDescriptor.open(file,android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+                    android.graphics.pdf.PdfRenderer reader=new android.graphics.pdf.PdfRenderer(fd);
+                    android.graphics.pdf.PdfRenderer.Page page=reader.openPage(0)){
+                require(reader.getPageCount()==1&&page.getWidth()==points[i][0]&&page.getHeight()==points[i][1],"media box "+paper);
+                Files.copy(file.toPath(),new File(dir,"test-"+paper+".pdf").toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }finally{file.delete();}
+        }
+        for(LabelSpec s:new LabelSpec[]{LabelSpec.defaults(LabelSpec.DESKTOP),LabelSpec.defaults(LabelSpec.MOBILE),
+                new LabelSpec(LabelSpec.MOBILE,500,300,0,10,4,true),new LabelSpec(LabelSpec.MOBILE,605,401,25,11,0,false),
+                new LabelSpec(LabelSpec.MOBILE,200,100,20,45,2,true),new LabelSpec(LabelSpec.DESKTOP,1160,17780,20,0,0,false)}){
+            ThermalRaster r=ThermalRaster.testPage(s);
+            int w=s.printDots(),h=s.rows(),m=LabelSpec.dots(s.margin);
+            for(int y=0;y<h;y++)for(int x=0;x<r.stride*8;x++){
+                boolean black=(r.bits[y*r.stride+x/8]&(128>>(x%8)))==0;
+                if(x<m||y<m||x>=w-m||y>=h-m)require(!black,"margins and padding");
+                else if(x==m||y==m||x==w-m-1||y==h-m-1||x==w/2&&y==h/2)require(black,"frame and cross");
+            }
+            ByteArrayOutputStream out=new ByteArrayOutputStream();
+            r.write(out,1,msg->{});
+            String data=new String(out.toByteArray(),StandardCharsets.ISO_8859_1);
+            require(data.startsWith("SIZE "+LabelSpec.mm(s.width)+" mm,"+LabelSpec.mm(s.height)+" mm\r\nGAP "
+                    +LabelSpec.mm(s.gap)+" mm,0 mm\r\n")&&data.endsWith("\r\nPRINT 1,1\r\n"),"test framing");
+        }
+        for(String format:new String[]{Printer.PDF,Printer.PWG,Printer.URF,Printer.JPEG,Printer.PCL5,Printer.PCL6,Printer.PS}){
+            try(Fake printer=new Fake(format,"testPage",false)){
+                Printer target=printer.identify();
+                File file=TestPage.pdf(dir,"A5",target.color());
+                try{
+                    DirectPrinter.Result result=PrintRoute.print(file,target,options,"1",1,"A5","simplex",target.color(),m->{},true);
+                    require(printer.problem==null&&printer.jobs==1&&printer.last.length>200&&result.state.equals("submitted_unconfirmed"),"single test "+format);
+                    if(Printer.PS.equals(format)){
+                        String ps=new String(printer.last,StandardCharsets.US_ASCII);
+                        require(ps.contains("/PageSize [420 595]")&&ps.contains("%%Pages: 1"),"A5 PostScript");
+                        Files.write(new File(dir,"test-A5.ps").toPath(),printer.last);
+                    }
+                }finally{file.delete();}
+            }
+        }
     }
 
     private void thermal() throws Exception {
@@ -237,17 +289,17 @@ public class ProtocolProbe extends Instrumentation {
 
     private void releases() throws Exception {
         String digest = "sha256:" + new String(new char[64]).replace('\0','a');
-        JSONObject mobile = new JSONObject().put("name","LAN-Print-Assistant-0.6.0-mobile.apk")
+        JSONObject mobile = new JSONObject().put("name","LAN-Print-Assistant-0.6.1-mobile.apk")
                 .put("state","uploaded").put("digest",digest).put("size",2048).put("id",9);
-        JSONObject compact = new JSONObject(mobile.toString()).put("id",10).put("name","LAN-Print-Assistant-0.6.0-arm64.apk");
+        JSONObject compact = new JSONObject(mobile.toString()).put("id",10).put("name","LAN-Print-Assistant-0.6.1-arm64.apk");
         JSONArray assets = new JSONArray().put(mobile);
-        JSONObject release = new JSONObject().put("draft",false).put("prerelease",false).put("tag_name","v0.6.0").put("assets",assets);
+        JSONObject release = new JSONObject().put("draft",false).put("prerelease",false).put("tag_name","v0.6.1").put("assets",assets);
         require(GitHubReleases.parseRelease(release,true).assetId == 9,"fallback");
         assets.put(compact);
         require(GitHubReleases.parseRelease(release,true).assetId == 10,"compact preference");
         require(GitHubReleases.parseRelease(release,false).assetId == 9,"mobile preference");
-        require(!GitHubReleases.parseRelease(release).newerThan("0.6.0"),"same version");
-        require(GitHubReleases.parseRelease(release).newerThan("0.5.0"),"public upgrade");
+        require(!GitHubReleases.parseRelease(release).newerThan("0.6.1"),"same version");
+        require(GitHubReleases.parseRelease(release).newerThan("0.6.0"),"public upgrade");
         require(GitHubReleases.parseRelease(release).newerThan("0.3.0"),"upgrade");
         compact.put("digest","invalid");
         try { GitHubReleases.parseRelease(release,true); throw new AssertionError("invalid hash"); }
@@ -419,9 +471,10 @@ public class ProtocolProbe extends Instrumentation {
             if (query) require(!b.hasRemaining(),"unexpected document on query");
             else {
                 require(format.equals(headers.get("document-format")),"format");
-                require("2".equals(headers.get("copies")),"copies");
-                require("two-sided-long-edge".equals(headers.get("sides")),"sides");
-                require(Printer.MEDIA[0].equals(headers.get("media")),"media");
+                boolean test="testPage".equals(action);
+                require(test?!headers.containsKey("copies"):"2".equals(headers.get("copies")),"copies");
+                require((test?"one-sided":"two-sided-long-edge").equals(headers.get("sides")),"sides");
+                require(Printer.MEDIA[test?1:0].equals(headers.get("media")),"media");
                 require("LAN Print".equals(headers.get("job-name")),"private filename");
                 last=Arrays.copyOfRange(data,b.position(),len);
                 if ("lost".equals(action)) return;
@@ -437,7 +490,7 @@ public class ProtocolProbe extends Instrumentation {
                 string(d,0x41,"printer-make-and-model","QA Network Model");
                 string(d,0x45,"printer-uuid",queries>1 && action.equals("swap")?"urn:uuid:changed":"urn:uuid:synthetic");
                 string(d,0x49,"document-format-supported",format);
-                string(d,0x44,"media-supported",Printer.MEDIA[0]);
+                string(d,0x44,"media-supported",Printer.MEDIA["testPage".equals(action)?1:0]);
                 string(d,0x44,"sides-supported","one-sided");
                 string(d,0x44,"","two-sided-long-edge");
                 string(d,0x44,"print-color-mode-supported","monochrome");

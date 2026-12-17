@@ -517,6 +517,35 @@ public class MainActivity extends Activity {
             });
         }catch(Exception e){toast(error(e));}
     }
+    void testPage(boolean system){
+        if(!idle())return;
+        Printer target=system?null:printers.current();
+        long network=networkVersion;
+        int index=paperField==null||previewLabel!=null?prefs.getInt("default_paper",prefs.getInt("paper",0))
+                :selectedIndex(paperField,Printer.PAPERS);
+        String preferred=Printer.PAPERS[Math.max(0,Math.min(index,Printer.PAPERS.length-1))];
+        boolean color=colorField==null?prefs.getBoolean("use_color",false):colorField.getSelectedItemPosition()==1;
+        try{
+            new TestPageDialog(this,target,preferred,color,worker,(paper,rgb,label)->{
+                if(!idle()||destroyed||isFinishing())return;
+                if(target==null){
+                    SystemPrint adapter=new SystemPrint(rgb);
+                    try{adapter.open(this,paper);}
+                    catch(Exception ex){adapter.onFinish();fail("无法打开系统打印",ex);}
+                    return;
+                }
+                if(target!=printers.current()||network!=networkVersion||target.thermal()!=(label!=null)){
+                    toast("设备已变化，请重新预览测试页");return;
+                }
+                if(target.thermal()&&!BluetoothLabels.permitted(this)){
+                    toast("请先在附近设备权限中允许蓝牙连接，再重新确认测试页。");
+                    printers.labels.paired();return;
+                }
+                send(null,"打印测试页 · "+paper,target,"1",1,paper,"simplex",rgb,network,true,label);
+            });
+        }catch(IllegalArgumentException ex){toast(error(ex));}
+    }
+
     private void confirmPrint(){
         if(!readyForPrint()||!directPossible)return;
         try{
@@ -544,13 +573,16 @@ public class MainActivity extends Activity {
                         if(version!=documentVersion||f!=pdf||!previewReady||rendering||!reviewed||network!=networkVersion||target!=printers.current()){
                             toast("文件或网络已变化，请重新检查后确认打印");return;
                         }
-                        send(f,n,target,pages,copies,paper,duplex,color,network);
+                        send(f,n,target,pages,copies,paper,duplex,color,network,false,null);
                     }).show();
         }catch(NumberFormatException e){toast("请填写 1 至 20 之间的份数");}
         catch(Exception e){toast(error(e));}
     }
-    private void send(File file,String document,Printer target,String pages,int copies,String paper,String duplex,boolean color,long network){
-        if(!readyForPrint()||file!=pdf)return;
+    private void send(File file,String document,Printer target,String pages,int copies,String paper,String duplex,boolean color,long network,
+                      boolean test,ThermalRaster testLabel){
+        if(test){
+            if(!idle()||target!=printers.current()||file!=null||target.label!=(testLabel==null?null:testLabel.spec))return;
+        }else if(!readyForPrint()||file!=pdf)return;
         String id=UUID.randomUUID().toString();
         try{
             JSONObject j=new JSONObject().put("id",id).put("name",document).put("state","submitting")
@@ -565,8 +597,9 @@ public class MainActivity extends Activity {
         cancelDirect.set(false);runningId=id;
         if(options.lit)getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         busy(true,"正在本地渲染并发送，请勿重复打印…");
-        final PhotoLayout layout=photos;
+        final PhotoLayout layout=test?null:photos;
         worker.execute(()->{
+            File testFile=null;
             DirectPrinter.Result result;
             try{
                 DirectPrinter.Progress report=m->{
@@ -574,13 +607,14 @@ public class MainActivity extends Activity {
                     if(network!=networkVersion)throw new CancellationException("网络已变化");
                     ui(()->message(m));
                 };
-                result=target.thermal()?BluetoothLabels.print(this,file,layout,target,options,pages,copies,cancelDirect,report)
-                        :PrintRoute.print(file,target,options,pages,copies,paper,duplex,color,report);
+                if(test&&!target.thermal())testFile=TestPage.pdf(getCacheDir(),paper,color);
+                result=target.thermal()?BluetoothLabels.print(this,file,layout,target,options,pages,copies,cancelDirect,report,testLabel)
+                        :PrintRoute.print(test?testFile:file,target,options,pages,copies,paper,duplex,color,report,test);
             }catch(Exception e){
                 boolean canceled=e instanceof CancellationException;
                 result=new DirectPrinter.Result(canceled?"canceled":"failed_before_submission",
                         canceled?error(e)+"，尚未发送文档。":error(e));
-            }
+            }finally{if(testFile!=null)testFile.delete();}
             final DirectPrinter.Result finished=result;
             updateJob(id,finished.state,finished.message);
             runningId="";
@@ -613,6 +647,7 @@ public class MainActivity extends Activity {
         updates.bind(card("GitHub 自动更新"));
         LinearLayout o=card("系统打印与驱动");
         o.addView(text("在预览页选“使用系统打印”，可使用手机自带或厂商提供的打印服务。请在系统打印界面再次核对目标设备。",13,MUTED,false));
+        gap(o,12);full(o,"用系统打印测试页",false,v->testPage(true));
         gap(o,12);full(o,"打开系统打印设置",false,v->printSettings());
         gap(o,14);o.addView(text("其他应用使用“局域网打印助手（HP）”时，会固定发送到下面设置的 HP 1320N，不随上方选择切换。",13,MUTED,false));
         gap(o,10);full(o,"HP 1320N 专用连接",false,v->printers.legacyDialog());
@@ -634,7 +669,7 @@ public class MainActivity extends Activity {
                         int failures=0;
                         File[] files=getCacheDir().listFiles();
                         if(files!=null)for(File f:files){
-                            if(f.isFile()&&f.getName().matches("(import-|office-|lanprint-(image|text|direct|pages|raster|system)-)[a-zA-Z0-9_-]+\\.[a-zA-Z0-9]+")
+                            if(f.isFile()&&f.getName().matches("(import-|office-|lanprint-(image|text|direct|pages|raster|system|test)-)[a-zA-Z0-9_-]+\\.[a-zA-Z0-9]+")
                                     &&!f.delete()&&f.exists())failures++;
                         }
                         boolean cleared;

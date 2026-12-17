@@ -129,6 +129,8 @@ final class PrinterPanel implements PrinterSearch.Listener {
             a.gap(card,8);
             card.addView(a.button("自定义标签尺寸",false,v->labels.edit(current)));
         }
+        a.gap(card,8);
+        card.addView(a.button("打印测试页",false,v->a.testPage(false)));
         changed();
     }
 
