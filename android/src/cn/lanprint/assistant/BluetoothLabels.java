@@ -30,7 +30,7 @@ final class BluetoothLabels {
 
     static DirectPrinter.Result print(Context context,File file,PhotoLayout photos,Printer printer,
             PrintOptions options,String pages,int copies,AtomicBoolean cancel,DirectPrinter.Progress progress,
-            ThermalRaster test) throws Exception {
+            ThermalRaster test,PageEdits edits) throws Exception {
         if(!printer.thermal()||copies<1||copies>20)throw new IOException("请核对标签机与份数");
         if(test!=null&&(test.spec!=printer.label||copies!=1||file!=null))throw new IOException("请重新预览测试页");
         int[] selected=test==null?DirectPrinter.parsePages(pages,DirectPrinter.pageCount(file)):new int[]{0};
@@ -55,7 +55,7 @@ final class BluetoothLabels {
                 final String prefix="第 "+(i+1)+"/"+selected.length+" 张 · ";
                 DirectPrinter.Progress update=s->progress.update(prefix+s);
                 update.update("准备排版");
-                ThermalRaster raster=test!=null?test:ThermalRaster.render(file,selected[i],printer.label,photos,update);
+                ThermalRaster raster=test!=null?test:ThermalRaster.render(file,selected[i],printer.label,photos,update,edits);
                 update.update("开始发送");
                 deadline=timer.schedule(timeout,options.sendSeconds,TimeUnit.SECONDS);
                 started=true;

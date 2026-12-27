@@ -14,7 +14,7 @@ def get(name):
     (out/name).write_bytes(data)
     return data
 
-def raster(data, apple, binary, n_pages):
+def raster(data, apple, binary, n_pages, edited=False):
     f = io.BytesIO(data)
     if apple:
         assert f.read(8)==b"UNIRAST\0"
@@ -52,10 +52,18 @@ def raster(data, apple, binary, n_pages):
             assert len(line)==total
             if y<=ht//2<y+repeats:
                 center = line[3*(w//2):3*(w//2+1)] if not binary else line
+                if edited and p==0:
+                    assert line[3*(w//4):3*(w//4+1)] == b"\0\xff\xff"
+                    assert line[3*(3*w//4):3*(3*w//4+1)] == b"\xff\0\0"
+            if edited and p==0 and (y<=ht//3<y+repeats or y<=ht*2//3<y+repeats):
+                assert line == b"\xff" * total, "cropped margin leaked into raster"
             y += repeats
         assert y==ht
         if binary:
             assert any(center) and center[0]==0, "black_1 expected on white background"
+        elif edited:
+            if p==1:
+                assert center == b"\0\xff\0", "unmodified page 2"
         else:
             assert center == (b"\xff\0\0" if p==0 else b"\0\0\xff"), (p, center)
     assert f.read()==b""
@@ -77,8 +85,51 @@ def legacy(interpreter,name):
         boxes.append(rect)
     print("PASS",name,"duplex copies, centered content and blank separator",boxes)
 
+def check_legacy_edit(img):
+    w,h=img.size
+    def avg(fx,fy):
+        x,y=int(w*fx),int(h*fy)
+        patch=img.crop((x-15,y-15,x+15,y+15))
+        return sum(i*n for i,n in enumerate(patch.histogram()))/900
+    left,right=avg(.25,.5),avg(.75,.5)
+    assert left>right+40 and left<230 and right>15, (left,right)
+    assert avg(.5,.3)>250 and avg(.5,.7)>250, "discarded black margins"
+
+
+def edited_jobs(interpreter=None):
+    pdf=pdfium.PdfDocument(get("edited-PDF.bin"))
+    assert len(pdf)==2
+    assert pdf[0].get_size()==(600,200) and pdf[1].get_size()==(500,400)
+    assert pdf[1].render().to_pil().getpixel((100,100))[1]>240
+    for img in (pdf[0].render().to_pil(), Image.open(io.BytesIO(get("edited-JPEG.bin")))):
+        assert img.width==3*img.height
+        left=img.getpixel((img.width//4,img.height//2))
+        right=img.getpixel((3*img.width//4,img.height//2))
+        assert left[0]<10 and min(left[1:])>245 and right[0]>245 and max(right[1:])<10
+    pdf.close()
+    raster(get("edited-PWGRaster.bin"),False,False,2,True)
+    raster(get("edited-AirPrint.bin"),True,False,2,True)
+    print("PASS edited PDF, JPEG, PWG and Apple Raster color order, white margins and unchanged second page")
+    ps=get("edited-PostScript.bin")
+    assert ps.count(b"\nshowpage\n")==2
+    w,h=map(int,re.search(rb"/Width (\d+) /Height (\d+)",ps).groups())
+    gray=ps.split(b">> image\n",1)[1].split(b">",1)[0]
+    check_legacy_edit(Image.frombytes("L",(w,h),bytes.fromhex(gray.decode("ascii"))))
+    print("PASS edited PostScript orientation and white margins")
+    if interpreter:
+        for language in ("PCL5","PCL6XL"):
+            name="edited-"+language+".bin"
+            get(name)
+            path=out/("edited-"+language+".png")
+            subprocess.run([str(interpreter),"-dNOPAUSE","-dBATCH","-sDEVICE=png16m","-r144",
+                            "-dLastPage=1","-sOutputFile="+str(path),str(out/name)],check=True)
+            check_legacy_edit(Image.open(path).convert("L"))
+            print("PASS edited",language,"orientation and white margins")
+
+
 def main():
     assert run("shell","getprop","ro.kernel.qemu")=="1"
+    edited_jobs(Path(sys.argv[1]) if len(sys.argv)>1 else None)
     pdf=pdfium.PdfDocument(get("job-PDF.bin"))
     assert len(pdf)==2
     for i,channel in enumerate([0,2]):

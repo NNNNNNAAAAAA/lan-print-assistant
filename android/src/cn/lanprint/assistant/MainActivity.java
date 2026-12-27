@@ -11,6 +11,9 @@ import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.RippleDrawable;
+import android.content.res.ColorStateList;
 import android.graphics.pdf.PdfRenderer;
 import android.net.Uri;
 import android.os.Bundle;
@@ -38,7 +41,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Local document preview and direct printing; document content stays on this device. */
 public class MainActivity extends Activity {
-    static final int TEAL=0xff087f83, INK=0xff193137, MUTED=0xff5c7075, BG=0xfff3f7f7, PICK=10;
+    static final int TEAL=0xff006d6b, INK=0xff142e31, MUTED=0xff506568, BG=0xfff3f8f7, PICK=10;
+    private static final int TONAL=0xffdcefeb;
     private static final long LIMIT=100L*1024*1024;
     private static volatile String runningId="";
     private static final AtomicBoolean cancelDirect=new AtomicBoolean(false);
@@ -59,7 +63,11 @@ public class MainActivity extends Activity {
     }
     private LinearLayout content,nav;
     private ScrollView scroll;
-    private TextView banner,pageLabel;
+    private TextView banner,pageLabel,title,versionLabel,editSummary;
+    private Button replaceFile,editButton;
+    private ImageButton more,previous,next,zoomButton;
+    private PageEdits edits=PageEdits.NONE;
+    private Dialog activePageDialog;
     private ProgressBar progress;
     private ImageView preview;
     private CheckBox reviewCheck;
@@ -86,6 +94,7 @@ public class MainActivity extends Activity {
     private boolean office,reviewed,busy,previewReady,rendering;
     private long documentVersion,renderVersion;
     private String status="本机排版预览 · 手机直连打印机";
+    private int statusTab;
 
     @Override public void onCreate(Bundle b){
         super.onCreate(b); prefs=getSharedPreferences("lan_print",MODE_PRIVATE);
@@ -95,10 +104,28 @@ public class MainActivity extends Activity {
         if(b!=null){
             name=b.getString("name","");source=existing(b.getString("source",""));pdf=existing(b.getString("pdf",""));
             if(source!=null && b.containsKey("photos"))photos=PhotoLayout.load(b.getBundle("photos"));
+            if(pdf!=null)edits=PageEdits.load(b.getBundle("edits"));
             office=b.getBoolean("office");reviewed=false;page=b.getInt("page");pageCount=b.getInt("count");tab=b.getInt("tab");
             if(pdf==null){page=0;pageCount=0;}else page=Math.max(0,Math.min(page,Math.max(0,pageCount-1)));
         }
-        build();showTab(tab);if(b==null)receive(getIntent());
+        build();
+        final Intent initial=getIntent();
+        if(b==null && incoming(initial)){
+            // Launching a shared document does not need the home illustration, scanner
+            // card and printer controls that are about to be replaced by its preview.
+            title.setText("局域网打印助手");
+            replaceFile.setVisibility(View.GONE);
+            more.setVisibility(View.GONE);
+            message("正在打开文件…");
+            scroll.post(()->{
+                if(destroyed||isFinishing()||initial!=getIntent())return;
+                receive(initial);
+                if(!busy)showTab(0);
+            });
+        }else{
+            if(pdf!=null)status=printHint();
+            showTab(tab);
+        }
     }
     private File existing(String p){return !p.isEmpty()&&new File(p).isFile()?new File(p):null;}
     @Override protected void onStart(){super.onStart();printers.start();}
@@ -109,16 +136,82 @@ public class MainActivity extends Activity {
         saveParams();b.putString("name",name);if(source!=null)b.putString("source",source.getAbsolutePath());if(pdf!=null)b.putString("pdf",pdf.getAbsolutePath());
         b.putBoolean("office",office);
         if(photos!=null)b.putBundle("photos",photos.save());
+        if(pdf!=null)b.putBundle("edits",edits.save());
         b.putInt("page",page);b.putInt("count",pageCount);b.putInt("tab",tab);super.onSaveInstanceState(b);
     }
-    @Override protected void onDestroy(){destroyed=true;printers.close();updates.close();worker.shutdown();super.onDestroy();}
+    @Override protected void onDestroy(){
+        destroyed=true;
+        if(activePageDialog!=null)activePageDialog.dismiss();
+        printers.close();updates.close();worker.shutdown();super.onDestroy();
+    }
+
+    Dialog pageDialog(LinearLayout root){
+        Dialog d=new Dialog(this,android.R.style.Theme_Material_Light_NoActionBar);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        root.setBackgroundColor(BG);
+        root.setOnApplyWindowInsetsListener((v,i)->{
+            v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
+                    i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
+            return i;
+        });
+        d.setContentView(root);
+        Window w=d.getWindow();
+        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(BG));
+        w.setStatusBarColor(BG);
+        w.setNavigationBarColor(BG);
+        w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        return d;
+    }
+
+    void showPageDialog(Dialog d,Runnable closed){
+        activePageDialog=d;
+        d.setOnDismissListener(ignored->{
+            if(activePageDialog==d)activePageDialog=null;
+            closed.run();
+        });
+        d.show();
+        d.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT);
+    }
     int dp(float n){return(int)(getResources().getDisplayMetrics().density*n+.5f);}
     LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
     LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
     GradientDrawable bg(int c,int r){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(r));return d;}
     TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setLineSpacing(dp(3),1);if(bold)t.setTypeface(Typeface.DEFAULT,1);return t;}
     void gap(LinearLayout l,int n){l.addView(new View(this),new LinearLayout.LayoutParams(1,dp(n)));}
-    Button button(String s,boolean primary,View.OnClickListener action){Button b=new Button(this);b.setText(s);b.setTextSize(15);b.setAllCaps(false);b.setTextColor(primary?Color.WHITE:TEAL);b.setBackground(bg(primary?TEAL:0xffe4f2f2,12));b.setPadding(dp(10),dp(8),dp(10),dp(8));b.setMinHeight(dp(48));b.setOnClickListener(action);return b;}
+    private RippleDrawable surface(int fill,int radius){
+        return new RippleDrawable(ColorStateList.valueOf(0x29006d6b),bg(fill,radius),bg(Color.WHITE,radius));
+    }
+    Button button(String s,boolean primary,View.OnClickListener action){
+        Button b=new Button(this);
+        b.setText(s);b.setTextSize(15);b.setAllCaps(false);
+        b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        int ink=primary?Color.WHITE:TEAL;
+        b.setTextColor(new ColorStateList(new int[][]{{-android.R.attr.state_enabled},{}},new int[]{primary?0xc0ffffff:0xff829996,ink}));
+        b.setBackground(surface(primary?TEAL:TONAL,24));b.setStateListAnimator(null);
+        b.setPadding(dp(14),dp(9),dp(14),dp(9));b.setMinHeight(dp(48));b.setMinWidth(0);b.setMinimumWidth(0);
+        b.setOnClickListener(action);return b;
+    }
+    private Drawable glyph(int image,int color,int size){
+        Drawable d=getDrawable(image).mutate();d.setTint(color);d.setBounds(0,0,dp(size),dp(size));return d;
+    }
+    Button iconText(String s,int image,boolean primary,View.OnClickListener action){
+        Button b=button(s,primary,action);
+        b.setTextSize(14);b.setCompoundDrawablePadding(dp(5));
+        b.setCompoundDrawablesRelative(glyph(image,primary?Color.WHITE:TEAL,20),null,null,null);
+        b.setPadding(dp(10),dp(8),dp(10),dp(8));return b;
+    }
+    ImageButton iconButton(String description,int image,View.OnClickListener action){
+        ImageButton b=new ImageButton(this);
+        b.setImageDrawable(glyph(image,TEAL,23));b.setContentDescription(description);
+        b.setBackground(surface(Color.TRANSPARENT,24));b.setPadding(dp(8),dp(8),dp(8),dp(8));
+        b.setOnClickListener(action);return b;
+    }
+    CheckBox check(String label){
+        CheckBox b=new CheckBox(this);
+        b.setText(label);b.setTextSize(14);b.setTextColor(INK);b.setMinHeight(dp(48));
+        b.setButtonTintList(new ColorStateList(new int[][]{{-android.R.attr.state_enabled},{}},new int[]{0xffa4b7b4,TEAL}));
+        return b;
+    }
     private void full(LinearLayout l,String s,boolean primary,View.OnClickListener action){l.addView(button(s,primary,action),new LinearLayout.LayoutParams(-1,dp(50)));}
     private LinearLayout card(String title){LinearLayout l=col();l.setPadding(dp(18),dp(18),dp(18),dp(18));l.setBackground(bg(Color.WHITE,18));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(14);content.addView(l,p);if(!title.isEmpty()){l.addView(text(title,17,INK,true));gap(l,12);}return l;}
     EditText input(String hint,String value,int type){EditText e=new EditText(this);e.setText(value);e.setHint(hint);e.setTextSize(15);e.setTextColor(INK);e.setInputType(type);e.setSingleLine(true);e.setSelectAllOnFocus(true);return e;}
@@ -127,15 +220,50 @@ public class MainActivity extends Activity {
     private void build(){
         LinearLayout shell=col();shell.setBackgroundColor(BG);
         shell.setOnApplyWindowInsetsListener((v,insets)->{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());return insets;});
-        LinearLayout head=col();head.setPadding(dp(22),dp(18),dp(22),dp(12));head.addView(text("局域网打印助手",25,INK,true));gap(head,4);head.addView(text(updates.version+" 本机版  /  局域网、蓝牙与系统打印",12,MUTED,false));shell.addView(head);
-        LinearLayout notice=col();notice.setPadding(dp(22),0,dp(22),dp(8));banner=text(status,13,MUTED,false);notice.addView(banner);progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setIndeterminate(true);progress.setVisibility(View.GONE);notice.addView(progress,new LinearLayout.LayoutParams(-1,dp(3)));shell.addView(notice);
+        LinearLayout head=row();head.setPadding(dp(20),dp(10),dp(10),dp(3));head.setMinimumHeight(dp(58));
+        title=text("",21,INK,true);title.setMaxLines(1);title.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        head.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        versionLabel=text("本机版 "+updates.version,12,TEAL,true);
+        versionLabel.setBackground(bg(TONAL,18));versionLabel.setPadding(dp(11),dp(6),dp(11),dp(6));
+        LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-2,-2);vp.rightMargin=dp(8);
+        head.addView(versionLabel,vp);
+        replaceFile=button("更换文件",false,v->choose());replaceFile.setTextSize(14);
+        head.addView(replaceFile);
+        more=iconButton("文件选项",R.drawable.ic_more,this::fileMenu);
+        head.addView(more,new LinearLayout.LayoutParams(dp(42),dp(48)));
+        shell.addView(head);
+        banner=text(status,13,MUTED,false);
+        banner.setPadding(dp(20),0,dp(16),dp(6));shell.addView(banner);
+        progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setIndeterminate(true);progress.setVisibility(View.GONE);shell.addView(progress,new LinearLayout.LayoutParams(-1,dp(3)));
         scroll=new ScrollView(this);scroll.setFillViewport(true);content=col();content.setPadding(dp(16),dp(6),dp(16),dp(16));scroll.addView(content);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        nav=row();nav.setBackgroundColor(Color.WHITE);nav.setPadding(dp(10),dp(8),dp(10),dp(8));shell.addView(nav,new LinearLayout.LayoutParams(-1,dp(66)));setContentView(shell);shell.requestApplyInsets();
+        nav=row();nav.setBackgroundColor(Color.WHITE);nav.setPadding(dp(10),dp(5),dp(10),dp(5));shell.addView(nav,new LinearLayout.LayoutParams(-1,-2));setContentView(shell);shell.requestApplyInsets();
     }
     private void showTab(int n){
         saveParams();tab=n;printers.detach();systemButton=null;colorField=null;directPossible=false;content.removeAllViews();nav.removeAllViews();pagesField=null;copiesField=null;paperField=null;duplexField=null;preview=null;pageLabel=null;reviewCheck=null;printButton=null;
         renderVersion++;rendering=false;previewReady=false;
-        String[] labels={"打印","任务",updatePending?"设置 · 新版":"设置"};for(int i=0;i<3;i++){final int target=i;LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);p.setMargins(dp(3),0,dp(3),0);nav.addView(button(labels[i],i==n,v->showTab(target)),p);}
+        previous=next=zoomButton=null;editButton=null;editSummary=null;
+        boolean document=n==0&&pdf!=null;
+        title.setText(document?name:n==0?"局域网打印助手":n==1?"打印任务":"设置");
+        title.setTextSize(document?18:22);
+        title.setCompoundDrawablesRelative(document?glyph(R.drawable.ic_file,TEAL,22):null,null,null,null);
+        title.setCompoundDrawablePadding(dp(7));
+        title.setOnClickListener(document?v->toast(name):null);
+        versionLabel.setVisibility(document?View.GONE:View.VISIBLE);
+        replaceFile.setVisibility(document?View.VISIBLE:View.GONE);more.setVisibility(replaceFile.getVisibility());
+        banner.setVisibility(n==0||n==statusTab||busy?View.VISIBLE:View.GONE);
+        banner.setText(!busy&&n==0&&statusTab!=0?printHint():status);
+        String[] labels={"打印","任务",updatePending?"设置 · 新版":"设置"};
+        int[] icons={R.drawable.ic_print,R.drawable.ic_jobs,R.drawable.ic_settings};
+        for(int i=0;i<3;i++){
+            final int target=i;
+            Button item=button(labels[i],false,v->{if(tab!=target)showTab(target);else scroll.smoothScrollTo(0,0);});
+            item.setTextSize(12);item.setTextColor(i==n?TEAL:MUTED);
+            item.setBackground(surface(i==n?TONAL:Color.TRANSPARENT,26));
+            item.setSelected(i==n);item.setPadding(dp(4),dp(6),dp(4),dp(6));
+            item.setCompoundDrawablesRelative(null,glyph(icons[i],i==n?TEAL:MUTED,22),null,null);
+            item.setCompoundDrawablePadding(dp(2));
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(5),0,dp(5),0);nav.addView(item,p);
+        }
         if(n==0)printPage();else if(n==1)jobsPage();else settingsPage();
         scroll.scrollTo(0,0);
     }
@@ -168,43 +296,161 @@ public class MainActivity extends Activity {
         if(options.isEmpty())options.add(all[0]);
         return spinner(options.toArray(new String[0]),Math.max(0,options.indexOf(preferred)));
     }
-    private void message(String m){status=m;if(banner!=null)banner.setText(m);}
+    private String printHint(){
+        return pdf==null?"本机排版预览 · 手机直连打印机":"本机预览已生成，共 "+pageCount+" 页。请检查排版。";
+    }
+    private void message(String m){
+        statusTab=tab;status=m;
+        if(banner!=null){banner.setText(m);banner.setVisibility(View.VISIBLE);}
+    }
     private void busy(boolean b,String m){busy=b;progress.setVisibility(b?View.VISIBLE:View.GONE);if(m!=null)message(m);syncPreviewControls();}
     void ui(Runnable r){if(!destroyed)runOnUiThread(()->{if(!destroyed)r.run();});}
     void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     String error(Exception e){return e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();}
-    private void fail(String title,Exception e){busy(false,title+"："+error(e));new AlertDialog.Builder(this).setTitle(title).setMessage(error(e)).setPositiveButton("知道了",null).show();}
+    private void fail(String title,Exception e){
+        busy(false,title+"："+error(e));
+        if(nav.getChildCount()==0)showTab(0);
+        new AlertDialog.Builder(this).setTitle(title).setMessage(error(e)).setPositiveButton("知道了",null).show();
+    }
     boolean idle(){if(busy||!runningId.isEmpty()){toast("正在处理，请稍候");return false;}return true;}
+
+    private void fileMenu(View anchor){
+        if(!idle())return;
+        PopupMenu menu=new PopupMenu(this,anchor);
+        if(pageCount>1)menu.getMenu().add("跳转页码").setOnMenuItemClickListener(i->{jumpPage();return true;});
+        menu.getMenu().add("全屏放大").setOnMenuItemClickListener(i->{fullscreen();return true;});
+        menu.getMenu().add("重新生成预览").setOnMenuItemClickListener(i->{
+            if(edits.any())new AlertDialog.Builder(this).setTitle("重新生成预览？")
+                    .setMessage("重新排版可能会改变分页，本次整页裁切和旋转将清除。")
+                    .setNegativeButton("取消",null).setPositiveButton("重新生成",(d,w)->prepare()).show();
+            else prepare();
+            return true;
+        });
+        menu.getMenu().add("打印测试页").setOnMenuItemClickListener(i->{testPage(false);return true;});
+        menu.show();
+    }
+
+    private LinearLayout compactCard(int padding){
+        LinearLayout l=card("");
+        l.setPadding(dp(padding),dp(10),dp(padding),dp(10));
+        ((LinearLayout.LayoutParams)l.getLayoutParams()).bottomMargin=dp(10);
+        return l;
+    }
+
+    private void initialPage(){
+        LinearLayout pick=card("");
+        pick.setBackground(bg(0xffe1f3ef,24));
+        pick.setGravity(Gravity.CENTER_HORIZONTAL);
+        if(source==null){
+            ImageView image=new ImageView(this);
+            image.setImageResource(R.drawable.print_welcome);
+            pick.addView(image,new LinearLayout.LayoutParams(dp(188),dp(108)));
+            gap(pick,12);
+            TextView headline=text("打印文档和照片",20,INK,true);
+            headline.setGravity(Gravity.CENTER);pick.addView(headline);
+            gap(pick,6);
+            TextView subtitle=text("从微信分享，或在手机上选择文件",13,MUTED,false);
+            subtitle.setGravity(Gravity.CENTER);pick.addView(subtitle);
+            gap(pick,16);
+            Button open=iconText("选择手机文件",R.drawable.ic_add,true,v->choose());
+            open.setTextSize(16);open.setCompoundDrawablePadding(dp(9));
+            open.setPadding(dp(24),dp(10),dp(24),dp(10));
+            pick.addView(open,new LinearLayout.LayoutParams(-2,-2));
+            gap(pick,14);
+            TextView formats=text("PDF、Office、Markdown、表格等\n支持多选照片，最多 12 张",12,MUTED,false);
+            formats.setGravity(Gravity.CENTER);pick.addView(formats);
+        }else{
+            pick.addView(text(name,16,INK,true));gap(pick,12);
+            full(pick,"生成本地预览",true,v->prepare());gap(pick,8);
+            full(pick,"更换文件",false,v->choose());
+        }
+        printers.card(card(""));
+        TextView help=text("搜不到设备时，可以手动添加打印机，或在预览后选择系统打印。蓝牙标签机请先在系统中配对。",13,MUTED,false);
+        help.setPadding(dp(6),0,dp(6),dp(10));
+        content.addView(help);
+    }
 
     private void printPage(){
         Printer target=printers.current();
         previewLabel=target==null?null:target.label;
-        LinearLayout pick=card("1  选择文件");pick.addView(text(source==null?"微信分享，或从下载目录导入":name,16,INK,source!=null));gap(pick,5);pick.addView(text("Office、PDF、Markdown、文本、表格、TIFF、DXF 和照片。可多选 12 张照片拼版。",12,MUTED,false));gap(pick,12);full(pick,source==null?"选择手机文件":"更换文件",source==null,v->choose());
-        if(photos!=null){
-            gap(pick,10);
-            full(pick,"裁剪、旋转与拼版  ·  每页 "+PhotoLayout.COUNTS[photos.layout]+" 张",false,v->editPhotos());
-        }
-        if(source!=null){gap(pick,10);full(pick,pdf==null?"生成本地预览":"重新生成预览",pdf==null,v->prepare());}
         if(pdf==null){
-            printers.card(card(""));
-            LinearLayout help=card("打印前先预览");
-            help.addView(text("蓝牙标签机请先在系统配对，再点“管理打印机”添加。局域网打印机可自动搜索。搜不到时，可手动添加，或在预览后使用手机的系统打印服务。\n\nOffice 在手机上排版，字体和分页可能有差异。首次试印建议选择一页。",14,MUTED,false));
+            if(busy&&source!=null&&runningId.isEmpty()){
+                TextView pending=text(name,16,INK,true);
+                pending.setPadding(dp(6),dp(10),dp(6),dp(10));
+                content.addView(pending);
+            }else initialPage();
             return;
         }
-        LinearLayout p=card("2  检查打印预览");p.addView(text(Formats.hint(Formats.ext(name),office),12,MUTED,false));gap(p,10);
-        if(previewLabel!=null){
-            p.addView(text(target.model+" · "+previewLabel.summary(),14,TEAL,true));
-            gap(p,8);
-            full(p,"自定义标签尺寸",false,v->printers.labels.edit(target));
-            gap(p,10);
+
+        LinearLayout paper=compactCard(10);
+        preview=new ImageView(this);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        preview.setBackground(bg(0xffe6eeed,15));preview.setClipToOutline(true);
+        preview.setPadding(dp(8),dp(10),dp(8),dp(10));
+        preview.setContentDescription("打印预览，点按全屏放大");preview.setOnClickListener(v->fullscreen());
+        int height=Math.max(194,Math.min(390,(int)(getResources().getConfiguration().screenHeightDp*.35f)));
+        paper.addView(preview,new LinearLayout.LayoutParams(-1,dp(height)));
+        gap(paper,6);
+
+        LinearLayout tools=row();
+        previous=iconButton("上一页",R.drawable.ic_prev,v->turn(-1));
+        next=iconButton("下一页",R.drawable.ic_next,v->turn(1));
+        pageLabel=text((page+1)+" / "+pageCount,14,INK,true);
+        pageLabel.setGravity(Gravity.CENTER);pageLabel.setMinHeight(dp(48));
+        pageLabel.setSingleLine(true);
+        pageLabel.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        pageLabel.setOnClickListener(v->jumpPage());pageLabel.setContentDescription("跳转页码");
+        int size=getResources().getConfiguration().screenWidthDp>=360?44:38;
+        if(pageCount>1)tools.addView(previous,new LinearLayout.LayoutParams(dp(size),dp(48)));
+        tools.addView(pageLabel,new LinearLayout.LayoutParams(0,-2,1));
+        if(pageCount>1)tools.addView(next,new LinearLayout.LayoutParams(dp(size),dp(48)));
+        editButton=iconText("裁切与旋转",R.drawable.ic_crop,false,v->editPage());
+        if(pageCount>1 && (getResources().getConfiguration().screenWidthDp<350
+                ||getResources().getConfiguration().fontScale>1.15f||pageCount>=100)){
+            editButton.setCompoundDrawablesRelative(null,null,null,null);
+            editButton.setTextSize(13);editButton.setPadding(dp(8),dp(8),dp(8),dp(8));
         }
-        preview=new ImageView(this);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);preview.setBackgroundColor(0xffecf0f0);p.addView(preview,new LinearLayout.LayoutParams(-1,dp(380)));
-        LinearLayout controls=row();controls.addView(button("上一页",false,v->turn(-1)),new LinearLayout.LayoutParams(0,dp(48),1));pageLabel=text((page+1)+" / "+pageCount,14,MUTED,true);pageLabel.setGravity(Gravity.CENTER);controls.addView(pageLabel,new LinearLayout.LayoutParams(0,dp(48),1));controls.addView(button("下一页",false,v->turn(1)),new LinearLayout.LayoutParams(0,dp(48),1));gap(p,10);p.addView(controls);
-        gap(p,8);LinearLayout inspect=row();inspect.addView(button("跳转页码",false,v->jumpPage()),new LinearLayout.LayoutParams(0,dp(48),1));LinearLayout.LayoutParams zoomParams=new LinearLayout.LayoutParams(0,dp(48),1);zoomParams.leftMargin=dp(8);inspect.addView(button("全屏放大",false,v->fullscreen()),zoomParams);p.addView(inspect);
-        reviewCheck=new CheckBox(this);reviewCheck.setText(Formats.ext(name).equals("dxf")?"已核对图纸，了解打印比例不准确":"已检查预览，确认排版和打印范围");reviewCheck.setTextColor(INK);reviewCheck.setTextSize(13);reviewCheck.setChecked(reviewed);reviewCheck.setEnabled(false);reviewCheck.setOnCheckedChangeListener((b,value)->{reviewed=value&&previewReady&&!rendering;syncPreviewControls();});p.addView(reviewCheck);
-        LinearLayout settings=card("3  设置并打印");
-        printers.card(settings); gap(settings,14);
-        pagesField=input("全部，或 1,3-5",prefs.getString("pages",""),InputType.TYPE_CLASS_TEXT);copiesField=input("1–20",prefs.getString("copies","1"),InputType.TYPE_CLASS_NUMBER);
+        LinearLayout.LayoutParams cropSize=new LinearLayout.LayoutParams(-2,-2);
+        cropSize.leftMargin=dp(4);cropSize.rightMargin=dp(2);
+        tools.addView(editButton,cropSize);
+        zoomButton=iconButton("全屏放大",R.drawable.ic_full,v->fullscreen());
+        tools.addView(zoomButton,new LinearLayout.LayoutParams(dp(size),dp(48)));
+        paper.addView(tools);
+        if(photos!=null && photos.files.size()>1){
+            gap(paper,6);
+            full(paper,"逐张编辑与拼版  ·  每页 "+PhotoLayout.COUNTS[photos.layout]+" 张",false,v->editPhotos());
+        }
+        String ext=Formats.ext(name);
+        if(office||Formats.table(ext)||Formats.markdown(ext)||Arrays.asList("dxf","tif","tiff","gif","webp","avif").contains(ext)){
+            TextView hint=text(Formats.hint(ext,office),12,MUTED,false);
+            hint.setPadding(dp(6),dp(6),dp(6),0);paper.addView(hint);
+        }
+        editSummary=text("",13,TEAL,true);
+        editSummary.setPadding(dp(6),dp(4),dp(6),0);paper.addView(editSummary);
+        reviewCheck=check(ext.equals("dxf")?"已核对图纸，了解打印比例不准确":"已检查预览，确认排版和打印范围");
+        reviewCheck.setTextSize(13);reviewCheck.setChecked(reviewed);reviewCheck.setEnabled(false);
+        reviewCheck.setOnCheckedChangeListener((b,value)->{reviewed=value&&previewReady&&!rendering;syncPreviewControls();});
+        paper.addView(reviewCheck);
+
+        LinearLayout settings=compactCard(14);
+        LinearLayout device=row();
+        TextView model=text(target==null?"选择打印机":target.model,16,INK,true);
+        model.setMaxLines(2);model.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        model.setCompoundDrawablesRelative(glyph(R.drawable.ic_print,TEAL,21),null,null,null);
+        model.setCompoundDrawablePadding(dp(7));
+        device.addView(model,new LinearLayout.LayoutParams(0,-2,1));
+        Button manage=button("管理打印机",false,v->printers.manage());
+        manage.setTextSize(13);manage.setBackground(surface(Color.TRANSPARENT,22));
+        manage.setPadding(dp(8),dp(6),dp(6),dp(6));device.addView(manage);
+        settings.addView(device);
+        if(previewLabel!=null) {
+            full(settings,"自定义标签尺寸",false,v->printers.labels.edit(target));
+            gap(settings,6);
+            settings.addView(text(previewLabel.summary()+" · 蓝牙黑白预览",13,MUTED,false));
+            gap(settings,6);
+        }
+
+        pagesField=input("全部，或 1,3-5",prefs.getString("pages",""),InputType.TYPE_CLASS_TEXT);
+        copiesField=input("1–20",prefs.getString("copies","1"),InputType.TYPE_CLASS_NUMBER);
         List<String> papers=new ArrayList<>(),sides=new ArrayList<>();
         for(int i=0;i<Printer.PAPERS.length;i++) if(target==null||target.paper(i)) papers.add(Printer.PAPERS[i]);
         for(int i=0;i<Printer.SIDES.length;i++) if(target==null||target.side(i)) sides.add(Printer.SIDE_LABELS[i]);
@@ -213,29 +459,89 @@ public class MainActivity extends Activity {
         duplexField=choices(Printer.SIDE_LABELS,sides,prefs.getInt("duplex",0));
         boolean supportsColor=target!=null&&target.color();
         colorField=spinner(supportsColor?new String[]{"黑白","彩色"}:new String[]{"黑白"},prefs.getBoolean("use_color",false)?1:0);
-        field(settings,"页码（留空打印全部）",pagesField);
+        Button summary=button("",false,null);
+        summary.setTextSize(13);summary.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+        summary.setCompoundDrawablePadding(dp(6));
+        summary.setPadding(dp(11),dp(8),dp(11),dp(8));
+        summary.setCompoundDrawablesRelative(glyph(R.drawable.ic_settings,TEAL,19),null,glyph(R.drawable.ic_next,TEAL,18),null);
+        summary.setContentDescription("打印设置");
+        summary.setBackground(surface(0xffeff5f4,14));
+        settings.addView(summary,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout details=col();details.setVisibility(View.GONE);
+        gap(details,12);
+        LinearLayout numbers=row(),ranges=col(),copies=col();
+        field(ranges,"页码（留空打印全部）",pagesField);
+        numbers.addView(ranges,new LinearLayout.LayoutParams(0,-2,1.8f));
         if(directPossible){
-            field(settings,"份数",copiesField);
-            if(previewLabel==null){
-                field(settings,"纸张",paperField);
-                field(settings,"单双面",duplexField); field(settings,"颜色",colorField);
-            }
-            if(target.isIpp()&&target.values("media-supported").isEmpty()){
-                settings.addView(text("设备没有公布纸张清单，IPP 将使用打印机默认纸张。",12,MUTED,false));gap(settings,8);
-            }
-            printButton=button("确认并打印",true,v->confirmPrint());
-            printButton.setEnabled(false); settings.addView(printButton,new LinearLayout.LayoutParams(-1,dp(50)));
-        }else{
-            settings.addView(text(target==null?"请添加直连打印机，或选择系统打印。":"这台设备的设置暂不支持直连，请选择系统打印。",13,MUTED,false));
+            field(copies,"份数",copiesField);
+            LinearLayout.LayoutParams countParams=new LinearLayout.LayoutParams(0,-2,1);
+            countParams.leftMargin=dp(10);numbers.addView(copies,countParams);
         }
+        details.addView(numbers);
+        if(directPossible&&previewLabel==null){
+            LinearLayout media=row(),paperRow=col(),colorRow=col();
+            field(paperRow,"纸张",paperField);field(colorRow,"颜色",colorField);
+            media.addView(paperRow,new LinearLayout.LayoutParams(0,-2,1));
+            media.addView(colorRow,new LinearLayout.LayoutParams(0,-2,1));
+            details.addView(media);
+            field(details,"单双面",duplexField);
+            if(target.isIpp()&&target.values("media-supported").isEmpty())
+                details.addView(text("设备没有公布纸张清单，IPP 将使用打印机默认纸张。",12,MUTED,false));
+        }
+        settings.addView(details);
+        summary.setOnClickListener(v->{
+            boolean expand=details.getVisibility()!=View.VISIBLE;
+            details.setVisibility(expand?View.VISIBLE:View.GONE);
+            if(expand){
+                summary.setText("收起打印设置");
+                scroll.post(()->scroll.smoothScrollTo(0,settings.getTop()-dp(6)));
+            }else{
+                getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(v.getWindowToken(),0);
+                details.clearFocus();summary.setText(optionSummary());
+            }
+        });
+        summary.setText(optionSummary());
+
         gap(settings,10);
-        if(previewLabel!=null){
-            settings.addView(text("仅通过蓝牙直连发送。每页一张，首次建议只打印第 1 页、1 份。切换为普通打印机可恢复系统打印。",12,MUTED,false));
-            render();return;
+        LinearLayout actions=row();
+        if(directPossible){
+            printButton=button("确认并打印",true,v->confirmPrint());
+            actions.addView(printButton,new LinearLayout.LayoutParams(0,-2,1));
+        }else if(target!=null){
+            settings.addView(text("这台设备的设置暂不支持直连，请选择系统打印。",13,MUTED,false));
         }
-        systemButton=button("使用系统打印",!directPossible,v->systemPrint());
-        systemButton.setEnabled(false);settings.addView(systemButton,new LinearLayout.LayoutParams(-1,dp(50)));gap(settings,9);
-        settings.addView(text("系统打印只传递选中的页面。请在系统界面选择打印机、份数和单双面。直连任务不会自动重打。",12,MUTED,false));render();
+        if(previewLabel==null){
+            systemButton=button("使用系统打印",!directPossible,v->systemPrint());
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);
+            if(directPossible)params.leftMargin=dp(8);
+            actions.addView(systemButton,params);
+        }
+        settings.addView(actions);
+        TextView note=text(previewLabel!=null?"每页一张标签，发送后请核对实际走纸。"
+                :"系统打印仅接收选定页，份数和单双面在系统中设置。",12,MUTED,false);
+        note.setPadding(dp(4),0,dp(4),dp(4));details.addView(note);
+        // Give the preview the space left by the actual labels, font size and
+        // printer controls. Keep the minimum usable size on shorter screens.
+        final ImageView sheet=preview;
+        settings.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->sheet.post(()->{
+            if(preview!=sheet||details.getVisibility()==View.VISIBLE||sheet.getHeight()==0)return;
+            int free=scroll.getHeight()-settings.getBottom()-dp(6);
+            int fit=Math.max(dp(194),Math.min(dp(height),sheet.getHeight()+free));
+            ViewGroup.LayoutParams lp=sheet.getLayoutParams();
+            if(lp.height!=fit){lp.height=fit;sheet.setLayoutParams(lp);}
+        }));
+        render();
+    }
+
+    private String optionSummary(){
+        String pages=pagesField.getText().toString().trim();
+        if(pages.isEmpty()||pages.equalsIgnoreCase("all"))pages="全部";else pages="第 "+pages+" 页";
+        if(!directPossible)return pages+"  ·  设置页码";
+        String copies=copiesField.getText().toString().trim();
+        String brief=pages+" · "+(copies.isEmpty()?"—":copies)+" 份";
+        int side=selectedIndex(duplexField,Printer.SIDE_LABELS);
+        String sides=side==0?"单面":side==1?"长边双面":"短边双面";
+        return previewLabel!=null?brief:brief+" · "+paperField.getSelectedItem()+" · "+sides+" · "+colorField.getSelectedItem();
     }
     private void choose(){
         if(!idle()) return;
@@ -248,11 +554,11 @@ public class MainActivity extends Activity {
         super.onActivityResult(request,result,data);
         if(request==PICK && result==RESULT_OK && data!=null) importSelection(data,false);
     }
-    private void receive(Intent i){
-        if(i==null)return;
-        if(Intent.ACTION_SEND.equals(i.getAction()) || Intent.ACTION_SEND_MULTIPLE.equals(i.getAction())
-                || Intent.ACTION_VIEW.equals(i.getAction())) importSelection(i,true);
+    private static boolean incoming(Intent i){
+        return i!=null&&(Intent.ACTION_SEND.equals(i.getAction()) || Intent.ACTION_SEND_MULTIPLE.equals(i.getAction())
+                || Intent.ACTION_VIEW.equals(i.getAction()));
     }
+    private void receive(Intent i){if(incoming(i))importSelection(i,true);}
     private void importSelection(Intent intent,boolean shared){
         if(!idle())return;
         ArrayList<Uri> uris=new ArrayList<>();
@@ -293,6 +599,7 @@ public class MainActivity extends Activity {
     }
     private void imported(List<File> files,String title) {
         documentVersion++;
+        if(activePageDialog!=null)activePageDialog.dismiss();
         clearPreview();
         resetPages();
         if(photos!=null)for(File old:photos.files)old.delete();
@@ -301,8 +608,7 @@ public class MainActivity extends Activity {
         photos=Formats.photo(Formats.ext(source.getName()))?new PhotoLayout(files):null;
         name=title;
         office=OfficeConverter.supports(name);
-        busy(false,"文件已导入，正在生成本机预览。");
-        showTab(0);
+        busy(false,null);
         prepare();
     }
     private void importText(String text,boolean markdown){
@@ -339,7 +645,7 @@ public class MainActivity extends Activity {
             case "application/yaml":case "text/yaml":return "yaml";
             case"text/plain":return"txt";case"image/heic":return"heic";case"image/heif":return"heif";case"image/bmp":return"bmp";case"application/pdf":return"pdf";case"image/jpeg":return"jpg";case"image/png":return"png";case"image/webp":return"webp";case"application/msword":return"doc";case"application/vnd.openxmlformats-officedocument.wordprocessingml.document":return"docx";case"application/vnd.ms-excel":return"xls";case"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":return"xlsx";case"application/vnd.ms-powerpoint":return"ppt";case"application/vnd.openxmlformats-officedocument.presentationml.presentation":return"pptx";default:String value=MimeTypeMap.getSingleton().getExtensionFromMimeType(m);return m.startsWith("text/")&&(value==null||!Formats.supported("document."+value))?"txt":value==null?"":value;}
     }
-    private void clearPreview(){renderVersion++;previewReady=false;rendering=false;reviewed=false;page=0;pageCount=0;if(pdf!=null&&!pdf.equals(source))pdf.delete();pdf=null;if(preview!=null)preview.setImageDrawable(null);if(reviewCheck!=null)reviewCheck.setChecked(false);syncPreviewControls();}
+    private void clearPreview(){renderVersion++;previewReady=false;rendering=false;reviewed=false;edits=PageEdits.NONE;page=0;pageCount=0;if(pdf!=null&&!pdf.equals(source))pdf.delete();pdf=null;if(preview!=null)preview.setImageDrawable(null);if(reviewCheck!=null)reviewCheck.setChecked(false);syncPreviewControls();}
     private void importFiles(List<Uri> uris,String mimeHint){
         busy(true,"正在导入手机文件…");
         worker.execute(()->{
@@ -404,15 +710,44 @@ public class MainActivity extends Activity {
             }
         });
     }
-    private void editPhotos(){
-        if(!idle()||photos==null)return;
-        long before=documentVersion;
-        new PhotoEditor(this,photos,worker,changed->{
-            if(before!=documentVersion||!idle())return;
-            photos=changed;
+    private void editPage(){
+        if(!idle()||!previewReady||rendering||pdf==null)return;
+        if(photos!=null&&photos.layout==0){editPhotos();return;}
+        final File original=pdf;
+        final int selected=page;
+        final long before=documentVersion;
+        new CropEditor(this,worker,i->pageBitmap(original,i,1900,2600,null,null,PageEdits.NONE),
+                selected,pageCount,edits,null,(ignored,changes)->{
+            if(before!=documentVersion||pdf!=original||page!=selected||!idle())return;
+            edits=changes;
             documentVersion++;
-            resetPages();
-            prepare();
+            reviewed=false;previewReady=false;
+            if(reviewCheck!=null)reviewCheck.setChecked(false);
+            message("本机预览已生成，共 "+pageCount+" 页。请重新核对。");
+            render();
+        });
+    }
+
+    private void editPhotos(){
+        if(!idle()||photos==null||!previewReady)return;
+        final PhotoLayout layout=photos;
+        final long before=documentVersion;
+        int first=Math.min(page*PhotoLayout.COUNTS[layout.layout],layout.files.size()-1);
+        new CropEditor(this,worker,i->layout.decode(i,3_000_000,0),first,layout.files.size(),PageEdits.NONE,layout,(changed,ignored)->{
+            Runnable apply=()->{
+                if(before!=documentVersion||photos!=layout||!idle())return;
+                photos=changed;
+                documentVersion++;
+                if(layout.layout!=changed.layout){
+                    resetPages();
+                    page=first/PhotoLayout.COUNTS[changed.layout];
+                }
+                prepare();
+            };
+            if(edits.any())new AlertDialog.Builder(this).setTitle("重新拼版？")
+                    .setMessage("重新拼版会清除在拼版页面上做的整页裁切和旋转。")
+                    .setNegativeButton("取消",null).setPositiveButton("重新拼版",(d,w)->apply.run()).show();
+            else apply.run();
         });
     }
     private File convertFile(File file,String title,PhotoLayout layout,long version) throws Exception {
@@ -424,19 +759,33 @@ public class MainActivity extends Activity {
         } finally { if(input!=file)input.delete(); }
     }
     private void prepare(){
-        if(!idle()||source==null)return;final File f=source;final String n=name;final long version=documentVersion;clearPreview();
+        if(!idle()||source==null)return;final File f=source;final String n=name;final long version=documentVersion;
+        final int selectedPage=page;
+        clearPreview();
         final PhotoLayout layout=photos;
         busy(true,office?"正在本机排版，较大的文件可能需要稍候…":"正在手机本地生成预览…");
+        showTab(0);
         worker.execute(()->{File converted=null;try{
             converted=convertFile(f,n,layout,version);
             int count=DirectPrinter.pageCount(converted);if(count<1)throw new Exception("文件没有可打印页面");final File result=converted;
             if(destroyed){if(!result.equals(f))result.delete();return;}
-            ui(()->{if(documentVersion!=version||source!=f){if(!result.equals(f))result.delete();return;}pdf=result;pageCount=count;page=0;reviewed=false;busy(false,"本机预览已生成，共 "+count+" 页。请检查排版。");showTab(0);});
+            ui(()->{if(documentVersion!=version||source!=f){if(!result.equals(f))result.delete();return;}pdf=result;pageCount=count;page=Math.min(selectedPage,count-1);reviewed=false;busy(false,"本机预览已生成，共 "+count+" 页。请检查排版。");showTab(0);});
         }catch(Exception | OutOfMemoryError problem){Exception e=problem instanceof Exception?(Exception)problem:new IOException("手机内存不足，请缩小文件或减少照片数量。");if(converted!=null&&!converted.equals(f))converted.delete();ui(()->{if(documentVersion!=version)return;clearPreview();fail("生成预览失败",e);showTab(0);});}});
     }
     private void printSettings(){try{startActivity(new Intent(Settings.ACTION_PRINT_SETTINGS));}catch(Exception e){toast("请到手机设置中搜索“打印”，启用本应用的打印服务");}}
     private void syncPreviewControls(){
         boolean ready=previewReady&&!rendering&&!busy&&pdf!=null&&runningId.isEmpty();
+        if(editButton!=null){
+            editButton.setEnabled(ready);zoomButton.setEnabled(ready);
+            previous.setEnabled(ready&&page>0);next.setEnabled(ready&&page+1<pageCount);
+            previous.setAlpha(previous.isEnabled()?1f:.3f);next.setAlpha(next.isEnabled()?1f:.3f);
+            pageLabel.setEnabled(ready&&pageCount>1);
+            PageEdits.Frame edit=edits.at(page);
+            if(photos!=null&&photos.layout==0&&page<photos.files.size())
+                edit=new PageEdits.Frame(photos.turns[page],photos.crops.get(page));
+            editSummary.setVisibility(edit.edited()?View.VISIBLE:View.GONE);
+            editSummary.setText("第 "+(page+1)+" 页 · "+edit.description());
+        }
         if(reviewCheck!=null)reviewCheck.setEnabled(ready);
         if(printButton!=null){printButton.setEnabled(ready&&reviewed);printButton.setAlpha(ready&&reviewed?1f:.5f);}
         if(systemButton!=null){systemButton.setEnabled(ready&&reviewed);systemButton.setAlpha(ready&&reviewed?1f:.5f);}
@@ -449,39 +798,123 @@ public class MainActivity extends Activity {
         AlertDialog d=new AlertDialog.Builder(this).setTitle("跳转到页码").setView(box).setNegativeButton("取消",null).setPositiveButton("跳转",null).create();
         d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(clicked->{try{int n=Integer.parseInt(value.getText().toString().trim());if(n<1||n>pageCount)throw new NumberFormatException();goPage(n-1);d.dismiss();}catch(NumberFormatException e){value.setError("请输入 1 到 "+pageCount+" 之间的页码");}}));d.show();
     }
-    private Bitmap pageBitmap(File file,int selected,int maxWidth,int maxHeight,LabelSpec spec,PhotoLayout layout)throws Exception{
-        if(spec!=null)return ThermalRaster.render(file,selected,spec,layout,null).preview();
-        try(ParcelFileDescriptor fd=ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY);PdfRenderer r=new PdfRenderer(fd);PdfRenderer.Page pg=r.openPage(selected)){
-            double scale=Math.min(maxWidth/(double)pg.getWidth(),maxHeight/(double)pg.getHeight());int w=Math.max(1,(int)Math.round(pg.getWidth()*scale)),h=Math.max(1,(int)Math.round(pg.getHeight()*scale));
+    private Bitmap pageBitmap(File file,int selected,int maxWidth,int maxHeight,LabelSpec spec,PhotoLayout layout,PageEdits changes)throws Exception{
+        if(spec!=null)return ThermalRaster.render(file,selected,spec,layout,null,changes).preview();
+        try(ParcelFileDescriptor fd=ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY);PdfRenderer r=new PdfRenderer(fd);PdfRenderer.Page original=r.openPage(selected)){
+            PageEdits.Page pg=changes.bind(original);
+            double scale=Math.min(maxWidth/(double)pg.width,maxHeight/(double)pg.height);int w=Math.max(1,(int)Math.round(pg.width*scale)),h=Math.max(1,(int)Math.round(pg.height*scale));
             Bitmap bitmap=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);bitmap.eraseColor(Color.WHITE);try{pg.render(bitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);return bitmap;}catch(Exception|OutOfMemoryError e){bitmap.recycle();throw e;}
         }catch(OutOfMemoryError e){throw new IOException("页面过大，预览内存不足。请尝试较小的文件。");}
     }
     private void render(){
+        final PageEdits changes=edits;
         final LabelSpec spec=previewLabel;final PhotoLayout layout=photos;
         final File file=pdf;final int selected=page;final ImageView target=preview;final long document=documentVersion,request=++renderVersion;
         previewReady=false;rendering=file!=null&&target!=null;syncPreviewControls();if(file==null||target==null)return;target.setImageDrawable(null);
-        worker.execute(()->{try{Bitmap bitmap=pageBitmap(file,selected,Math.min(1400,Math.max(720,getResources().getDisplayMetrics().widthPixels)),2400,spec,layout);
+        worker.execute(()->{try{Bitmap bitmap=pageBitmap(file,selected,Math.min(1400,Math.max(720,getResources().getDisplayMetrics().widthPixels)),2400,spec,layout,changes);
             if(destroyed){bitmap.recycle();return;}ui(()->{if(documentVersion!=document||renderVersion!=request||pdf!=file||preview!=target||page!=selected){bitmap.recycle();return;}target.setImageBitmap(bitmap);rendering=false;previewReady=true;syncPreviewControls();});
         }catch(Exception e){ui(()->{if(documentVersion!=document||renderVersion!=request||preview!=target)return;rendering=false;previewReady=false;reviewed=false;if(reviewCheck!=null)reviewCheck.setChecked(false);syncPreviewControls();message("第 "+(selected+1)+" 页预览失败："+error(e)+"。请重新生成预览，暂不能打印。");});}});
     }
     private void fullscreen(){
+        final PageEdits changes=edits;
         if(!previewReady||rendering||busy||pdf==null){toast("请等待当前页面预览成功后再放大");return;}
         final LabelSpec spec=previewLabel;final PhotoLayout layout=photos;
         final File file=pdf;final int selected=page;final long document=documentVersion,request=++renderVersion;
-        Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);LinearLayout box=col();box.setBackgroundColor(0xffe6ecec);box.setPadding(dp(10),dp(10),dp(10),dp(10));
-        LinearLayout tools=row();TextView title=text("第 "+(selected+1)+" / "+pageCount+" 页 · 双指缩放、拖动",13,INK,true);tools.addView(title,new LinearLayout.LayoutParams(0,-2,1));tools.addView(button("关闭",false,v->d.dismiss()),new LinearLayout.LayoutParams(dp(76),dp(48)));box.addView(tools);
-        ZoomPreview zoom=new ZoomPreview();box.addView(zoom,new LinearLayout.LayoutParams(-1,0,1));TextView hint=text("正在生成清晰预览…",13,MUTED,false);box.addView(hint);d.setContentView(box);
-        d.setOnDismissListener(ignored->{zoom.release();if(!destroyed&&documentVersion==document&&pdf==file&&tab==0)render();});d.show();Window window=d.getWindow();if(window!=null)window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT);
-        previewReady=false;rendering=true;syncPreviewControls();worker.execute(()->{try{Bitmap bitmap=pageBitmap(file,selected,2400,3600,spec,layout);if(destroyed){bitmap.recycle();return;}ui(()->{if(!d.isShowing()||documentVersion!=document||renderVersion!=request||pdf!=file){bitmap.recycle();return;}zoom.show(bitmap);hint.setText("可双指缩放到 6 倍，拖动查看细节");rendering=false;previewReady=true;syncPreviewControls();});
+        LinearLayout box=col();
+        Dialog d=pageDialog(box);
+        LinearLayout tools=row();
+        tools.setPadding(dp(4),dp(6),dp(12),dp(6));
+        tools.addView(iconButton("关闭",R.drawable.ic_close,v->d.dismiss()),new LinearLayout.LayoutParams(dp(48),dp(48)));
+        tools.addView(text("第 "+(selected+1)+" / "+pageCount+" 页",17,INK,true),new LinearLayout.LayoutParams(0,-2,1));
+        Button crop=iconText("裁切与旋转",R.drawable.ic_crop,false,v->{d.dismiss();editPage();});
+        crop.setEnabled(false);
+        tools.addView(crop);box.addView(tools);
+        ZoomPreview zoom=new ZoomPreview();box.addView(zoom,new LinearLayout.LayoutParams(-1,0,1));
+        TextView hint=text("正在生成清晰预览…",13,MUTED,false);
+        hint.setPadding(dp(12),dp(12),dp(12),dp(12));hint.setGravity(Gravity.CENTER);box.addView(hint);
+        showPageDialog(d,()->{
+            zoom.release();
+            if(!destroyed&&documentVersion==document&&pdf==file&&tab==0&&renderVersion==request&&!previewReady)render();
+        });
+        previewReady=false;rendering=true;syncPreviewControls();worker.execute(()->{try{Bitmap bitmap=pageBitmap(file,selected,2400,3600,spec,layout,changes);if(destroyed){bitmap.recycle();return;}ui(()->{if(!d.isShowing()||documentVersion!=document||renderVersion!=request||pdf!=file){bitmap.recycle();return;}zoom.show(bitmap);hint.setText("可双指缩放到 6 倍，拖动查看细节");rendering=false;previewReady=true;crop.setEnabled(true);syncPreviewControls();});
         }catch(Exception e){ui(()->{if(!d.isShowing()||documentVersion!=document||renderVersion!=request)return;rendering=false;previewReady=false;reviewed=false;if(reviewCheck!=null)reviewCheck.setChecked(false);syncPreviewControls();hint.setText("清晰预览失败："+error(e));});}});
     }
-    private final class ZoomPreview extends ImageView{
-        private final Matrix transform=new Matrix();private final ScaleGestureDetector pinch;private Bitmap bitmap;private float fitted=1,scale=1,lastX,lastY;private boolean moving;
-        ZoomPreview(){super(MainActivity.this);setScaleType(ScaleType.MATRIX);setBackgroundColor(0xffdce4e4);pinch=new ScaleGestureDetector(MainActivity.this,new ScaleGestureDetector.SimpleOnScaleGestureListener(){@Override public boolean onScale(ScaleGestureDetector d){if(bitmap==null)return false;float next=Math.max(fitted,Math.min(fitted*6,scale*d.getScaleFactor()));transform.postScale(next/scale,next/scale,d.getFocusX(),d.getFocusY());scale=next;setImageMatrix(transform);return true;}});}
+    private final class ZoomPreview extends ImageView {
+        private final Matrix transform=new Matrix();
+        private final ScaleGestureDetector pinch;
+        private final android.view.GestureDetector taps;
+        private final android.graphics.RectF visible=new android.graphics.RectF();
+        private Bitmap bitmap;
+        private float fitted=1,scale=1,lastX,lastY;
+        private boolean moving;
+
+        ZoomPreview(){
+            super(MainActivity.this);
+            setScaleType(ScaleType.MATRIX);
+            setBackgroundColor(0xff16292c);
+            setContentDescription("全屏预览，双击放大或还原");
+            pinch=new ScaleGestureDetector(MainActivity.this,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
+                @Override public boolean onScale(ScaleGestureDetector d){
+                    if(bitmap==null)return false;
+                    scaleAt(scale*d.getScaleFactor(),d.getFocusX(),d.getFocusY());
+                    return true;
+                }
+            });
+            pinch.setQuickScaleEnabled(false);
+            taps=new android.view.GestureDetector(MainActivity.this,new android.view.GestureDetector.SimpleOnGestureListener(){
+                @Override public boolean onDown(MotionEvent e){return true;}
+                @Override public boolean onDoubleTap(MotionEvent e){
+                    if(bitmap==null)return false;
+                    if(scale>fitted*1.01f)fit();else scaleAt(fitted*2.5f,e.getX(),e.getY());
+                    return true;
+                }
+            });
+        }
         void show(Bitmap value){bitmap=value;setImageBitmap(value);post(this::fit);}
-        private void fit(){if(bitmap==null||getWidth()==0||getHeight()==0)return;fitted=Math.min(getWidth()/(float)bitmap.getWidth(),getHeight()/(float)bitmap.getHeight());scale=fitted;transform.reset();transform.postScale(scale,scale);transform.postTranslate((getWidth()-bitmap.getWidth()*scale)/2,(getHeight()-bitmap.getHeight()*scale)/2);setImageMatrix(transform);}
-        @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){super.onSizeChanged(w,h,oldW,oldH);fit();}
-        @Override public boolean onTouchEvent(MotionEvent e){pinch.onTouchEvent(e);switch(e.getActionMasked()){case MotionEvent.ACTION_DOWN:lastX=e.getX();lastY=e.getY();moving=true;return true;case MotionEvent.ACTION_POINTER_DOWN:moving=false;return true;case MotionEvent.ACTION_MOVE:if(!pinch.isInProgress()&&e.getPointerCount()==1&&moving){transform.postTranslate(e.getX()-lastX,e.getY()-lastY);setImageMatrix(transform);}lastX=e.getX();lastY=e.getY();return true;case MotionEvent.ACTION_POINTER_UP:moving=false;return true;case MotionEvent.ACTION_UP:case MotionEvent.ACTION_CANCEL:moving=false;return true;default:return true;}}
+        private void fit(){
+            if(bitmap==null||getWidth()==0||getHeight()==0)return;
+            fitted=Math.min(getWidth()/(float)bitmap.getWidth(),getHeight()/(float)bitmap.getHeight());
+            scale=fitted;
+            transform.setScale(scale,scale);
+            constrain();
+        }
+        private void scaleAt(float wanted,float x,float y){
+            float next=Math.max(fitted,Math.min(fitted*6,wanted));
+            transform.postScale(next/scale,next/scale,x,y);
+            scale=next;
+            constrain();
+        }
+        private float offset(float start,float length,int room){
+            if(length<=room)return (room-length)/2-start;
+            return start>0?-start:Math.max(0,room-start-length);
+        }
+        private void constrain(){
+            visible.set(0,0,bitmap.getWidth(),bitmap.getHeight());
+            transform.mapRect(visible);
+            transform.postTranslate(offset(visible.left,visible.width(),getWidth()),
+                    offset(visible.top,visible.height(),getHeight()));
+            setImageMatrix(transform);
+        }
+        @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){
+            super.onSizeChanged(w,h,oldW,oldH);fit();
+        }
+        @Override public boolean onTouchEvent(MotionEvent e){
+            if(bitmap==null)return true;
+            pinch.onTouchEvent(e);
+            taps.onTouchEvent(e);
+            switch(e.getActionMasked()){
+                case MotionEvent.ACTION_DOWN:
+                    lastX=e.getX();lastY=e.getY();moving=true;break;
+                case MotionEvent.ACTION_MOVE:
+                    if(!pinch.isInProgress()&&e.getPointerCount()==1&&moving){
+                        transform.postTranslate(e.getX()-lastX,e.getY()-lastY);
+                        constrain();
+                    }
+                    lastX=e.getX();lastY=e.getY();break;
+                default: moving=false;
+            }
+            return true;
+        }
         void release(){setImageDrawable(null);if(bitmap!=null){bitmap.recycle();bitmap=null;}}
     }
     private void validPages(String s)throws Exception{if(s.isEmpty()||s.equalsIgnoreCase("all"))return;if(s.length()>256||!s.matches("\\d+(-\\d+)?(,\\d+(-\\d+)?)*"))throw new Exception("页码格式示例：1,3-5");for(String part:s.split(",")){String[]range=part.split("-");int a=Integer.parseInt(range[0]),b=range.length==1?a:Integer.parseInt(range[1]);if(a<1||b<a||b>pageCount)throw new Exception("页码需要在 1 到 "+pageCount+" 之间");}}
@@ -502,14 +935,15 @@ public class MainActivity extends Activity {
             final String title=name,paper=paperField.getSelectedItem().toString();
             final int count=pageCount;
             final int[] ids=DirectPrinter.parsePages(range(),count);
+            final PageEdits changes=edits;
             busy(true,"正在为系统打印准备选中的 "+ids.length+" 页…");
             worker.execute(()->{
                 try{
-                    SystemPrint adapter=new SystemPrint(file,title,ids,count);
+                    SystemPrint adapter=new SystemPrint(file,title,ids,count,changes);
                     runOnUiThread(()->{
                         if(destroyed){adapter.onFinish();return;}
                         busy(false,"请在系统中选择目标打印机并确认打印。");
-                        if(isFinishing()||file!=pdf||!reviewed){adapter.onFinish();return;}
+                        if(isFinishing()||file!=pdf||edits!=changes||!reviewed){adapter.onFinish();return;}
                         try{adapter.open(this,paper);}
                         catch(Exception e){adapter.onFinish();fail("无法打开系统打印",e);}
                     });
@@ -564,6 +998,7 @@ public class MainActivity extends Activity {
                     +" · "+Printer.language(target.format)+"\n页码："+(pages.isEmpty()?"全部 "+pageCount+" 页":pages)
                     +"\n份数："+copies+"\n纸张："+(target.thermal()?previewLabel.summary():paper)+(target.isIpp()&&target.values("media-supported").isEmpty()?"（设备默认优先）":"")
                     +"\n"+duplexField.getSelectedItem()+" · "+(color?"彩色":"黑白")
+                    +(edits.includesEdits(DirectPrinter.parsePages(pages,pageCount))?"\n已应用页面裁切或旋转":"")
                     +"\n\n"+(target.thermal()?"请核对纸卷和 TSPL 标签模式。":Printer.IPPS.equals(target.protocol)?(target.certificate.isEmpty()?"加密直连。":
                             "加密直连，将核对已保存的证书指纹。"):"局域网明文传输，请使用可信网络。")
                     +"请核对设备地址，确认后将发送真实打印。";
@@ -598,6 +1033,7 @@ public class MainActivity extends Activity {
         if(options.lit)getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         busy(true,"正在本地渲染并发送，请勿重复打印…");
         final PhotoLayout layout=test?null:photos;
+        final PageEdits changes=test?PageEdits.NONE:edits.forPrint(layout);
         worker.execute(()->{
             File testFile=null;
             DirectPrinter.Result result;
@@ -608,8 +1044,8 @@ public class MainActivity extends Activity {
                     ui(()->message(m));
                 };
                 if(test&&!target.thermal())testFile=TestPage.pdf(getCacheDir(),paper,color);
-                result=target.thermal()?BluetoothLabels.print(this,file,layout,target,options,pages,copies,cancelDirect,report,testLabel)
-                        :PrintRoute.print(test?testFile:file,target,options,pages,copies,paper,duplex,color,report,test);
+                result=target.thermal()?BluetoothLabels.print(this,file,layout,target,options,pages,copies,cancelDirect,report,testLabel,changes)
+                        :PrintRoute.print(test?testFile:file,target,options,pages,copies,paper,duplex,color,report,test,changes);
             }catch(Exception e){
                 boolean canceled=e instanceof CancellationException;
                 result=new DirectPrinter.Result(canceled?"canceled":"failed_before_submission",
@@ -634,7 +1070,17 @@ public class MainActivity extends Activity {
     private synchronized void updateJob(String id,String state,String detail){JSONArray all=array("direct_jobs");for(int i=0;i<all.length();i++){JSONObject j=all.optJSONObject(i);if(j!=null&&id.equals(j.optString("id")))try{j.put("state",state).put("message",detail);}catch(Exception ignored){}}prefs.edit().putString("direct_jobs",all.toString()).commit();}
     private void recoverJobs(){JSONArray all=array("direct_jobs");boolean changed=false;for(int i=0;i<all.length();i++){JSONObject j=all.optJSONObject(i);if(j!=null&&"submitting".equals(j.optString("state"))&&!runningId.equals(j.optString("id")))try{j.put("state","result_unknown").put("message","上次应用在发送过程中中断。请检查实际出纸，不会自动重打。");changed=true;}catch(Exception ignored){}}if(changed)prefs.edit().putString("direct_jobs",all.toString()).commit();}
     private String stateName(String s){switch(s){case"rejected":return"打印机拒绝了任务";case"queued":return"等待处理";case"preparing":return"正在接收排版后的文档";case"submitting":return"正在渲染或发送";case"submitted_unconfirmed":return"数据已发送 · 出纸待确认";case"result_unknown":return"结果不明 · 请检查打印机";case"failed_before_submission":return"发送前失败 · 未开始打印";case"canceled":return"已取消";case"cancel_requested":return"已申请取消 · 仍需核对出纸";case"confirmed_by_user":return"用户已确认出纸";default:return"状态待核对";}}
-    private void jobsPage(){LinearLayout c=card("打印任务");c.addView(text("数据发送成功不等于实际出纸。结果不明时不会自动重打；已发送的数据不能从手机撤回。",13,MUTED,false));gap(c,12);full(c,"刷新记录",true,v->showTab(1));JSONArray direct=array("direct_jobs"),system=array("service_jobs");if(direct.length()==0&&system.length()==0){LinearLayout empty=card("");empty.addView(text("还没有记录。应用内打印和系统打印的记录都会显示在这里。",14,MUTED,false));}jobCards(direct,false);jobCards(system,true);}
+    private void jobsPage(){
+        LinearLayout c=card("");
+        c.addView(text("发送成功后仍需核对出纸。结果不明时不会自动重打，已发出的数据无法撤回。",13,MUTED,false));
+        gap(c,12);full(c,"刷新记录",true,v->showTab(1));
+        JSONArray direct=array("direct_jobs"),system=array("service_jobs");
+        if(direct.length()==0&&system.length()==0){
+            LinearLayout empty=card("");
+            empty.addView(text("还没有记录。应用内打印和系统打印的记录都会显示在这里。",14,MUTED,false));
+        }
+        jobCards(direct,false);jobCards(system,true);
+    }
     private void jobCards(JSONArray all,boolean system){for(int i=0;i<all.length();i++){JSONObject j=all.optJSONObject(i);if(j==null)continue;String id=j.optString("id"),s=j.optString("state");LinearLayout c=card(j.optString("name",j.optString("document_name","打印任务")));c.addView(text(stateName(s),16,s.equals("result_unknown")?0xffa45b10:TEAL,true));gap(c,5);c.addView(text(j.optString("message",""),13,MUTED,false));if(j.has("destination")){gap(c,5);c.addView(text(j.optString("destination"),12,MUTED,false));}gap(c,5);Object created=j.opt("created_at");String date=created instanceof Number?new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.ROOT).format(new Date(((Number)created).longValue())):j.optString("created_at","");c.addView(text((system?"系统打印":"应用内直连")+" · "+date+"\n编号 "+id,11,MUTED,false));if(!system&&s.equals("submitting")&&id.equals(runningId)){gap(c,12);full(c,"停止发送",false,v->cancelSending(id));}if(s.equals("submitted_unconfirmed")||s.equals("result_unknown")||s.equals("cancel_requested")){gap(c,12);full(c,"我已确认实际出纸",false,v->confirmOutput(id,system));}}}
     private void cancelSending(String id){new AlertDialog.Builder(this).setTitle("停止这次发送？").setMessage("会停止后续处理和发送。已经发送的数据仍可能打印，停止不代表没有出纸，请检查打印机。").setNegativeButton("继续",null).setPositiveButton("停止发送",(d,w)->{if(id.equals(runningId)){cancelDirect.set(true);message("已申请停止，请等待当前处理结束并核对出纸。");}else toast("任务已结束，请刷新记录");}).show();}
     private void confirmOutput(String id,boolean system){new AlertDialog.Builder(this).setTitle("确认已经实际出纸？").setMessage("仅在你已看到并检查这笔任务的纸张后确认。此操作只更新记录，不会再次打印。").setNegativeButton("返回",null).setPositiveButton("确认已出纸",(d,w)->{if(system){if(!persistSystemConfirmation(id)){toast("无法保存确认，请重试");return;}prefs.edit().putString("confirm_system_job",id+":"+System.currentTimeMillis()).commit();}else updateJob(id,"confirmed_by_user","用户已检查并确认实际出纸。");message("已记录人工出纸确认");showTab(1);if(system)content.postDelayed(()->{if(!destroyed&&tab==1)showTab(1);},300);}).show();}

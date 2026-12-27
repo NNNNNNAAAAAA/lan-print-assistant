@@ -38,16 +38,21 @@ final class ThermalRaster {
 
     static ThermalRaster render(File file,int page,LabelSpec spec,PhotoLayout photos,
                                 DirectPrinter.Progress progress) throws IOException {
+        return render(file,page,spec,photos,progress,PageEdits.NONE);
+    }
+
+    static ThermalRaster render(File file,int page,LabelSpec spec,PhotoLayout photos,
+                                DirectPrinter.Progress progress,PageEdits edits) throws IOException {
         ThermalRaster raster=new ThermalRaster(spec);
         // A single photo per page uses its original crop, without the A4 document margins.
-        if(photos!=null && photos.layout==0){
+        if(photos!=null && photos.layout==0 && !edits.at(page).edited()){
             Bitmap image=photos.decode(page,4_000_000);
             try {
                 RectF crop=new RectF(photos.crops.get(page));
                 crop.left*=image.getWidth(); crop.right*=image.getWidth();
                 crop.top*=image.getHeight(); crop.bottom*=image.getHeight();
                 Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG);
-                raster.draw(crop,progress,(band,clip,matrix)->{
+                raster.draw(crop,photos.turns[page]!=0,progress,(band,clip,matrix)->{
                     Canvas canvas=new Canvas(band);
                     canvas.clipRect(clip);
                     canvas.concat(matrix);
@@ -58,16 +63,17 @@ final class ThermalRaster {
         } else {
             try(ParcelFileDescriptor fd=ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY);
                 PdfRenderer renderer=new PdfRenderer(fd); PdfRenderer.Page pg=renderer.openPage(page)){
-                raster.draw(new RectF(0,0,pg.getWidth(),pg.getHeight()),progress,
-                        (band,clip,matrix)->pg.render(band,clip,matrix,PdfRenderer.Page.RENDER_MODE_FOR_PRINT));
+                PageEdits.Page edited=edits.bind(pg);
+                raster.draw(new RectF(0,0,edited.width,edited.height),edited.manualRotation,progress,
+                        (band,clip,matrix)->edited.render(band,clip,matrix,PdfRenderer.Page.RENDER_MODE_FOR_PRINT));
             }
         }
         return raster;
     }
 
-    private void draw(RectF src,DirectPrinter.Progress progress,Draw draw){
+    private void draw(RectF src,boolean manualRotation,DirectPrinter.Progress progress,Draw draw){
         int w=spec.printDots(), h=spec.rows(), m=LabelSpec.dots(spec.margin);
-        int angle=spec.turn==0?((src.width()>src.height())!=(w>h)?90:0):(spec.turn-1)*90;
+        int angle=spec.turn==0?(!manualRotation && (src.width()>src.height())!=(w>h)?90:0):(spec.turn-1)*90;
         boolean sideways=angle%180!=0;
         float sx=(w-2*m)/(sideways?src.height():src.width());
         float sy=(h-2*m)/(sideways?src.width():src.height());

@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw
 from check_formats import assert_emulator, show, cached, ready
 from check_office import app, nodes, out, run, screen
 from check_printers import tap, find
+from check_page_edits import drag_crop
 
 def inspect(name, mime, body, prefix="office-"):
     f = out / name
@@ -83,18 +84,18 @@ def graphics():
             assert sum(n for n,p in pixels if p[i]>170 and p[2]<80 and p[1-i]<80)>300
         print("PASS",ext,len(pdf),flush=True)
         pdf.close()
-    tap(find("裁剪、旋转与拼版  ·  每页 1 张"))
-    tap(find("旋转"))
+    tap(find("裁切与旋转"))
+    tap(find("右转"))
     screen("photo-rotate")
     tap(find("应用并预览"))
     ready("format.jfif")
     pdf=pdfium.PdfDocument(cached("lanprint-image-"))
     assert pdf[0].get_height()>pdf[0].get_width()
     pdf.close()
-    tap(find("裁剪、旋转与拼版  ·  每页 1 张"))
-    # On this fixed 720 x 1600 AVD, drag the lower-right corner above the blue half.
-    find("应用并预览")
-    run("shell","input","swipe","607","1071","590","560","600")
+    tap(find("裁切与旋转"))
+    find("右转")
+    # Keep the red top of the rotated image, cutting away all of the blue.
+    drag_crop(300,480,(1,1),(.95,.44))
     screen("photo-cropped")
     tap(find("应用并预览"))
     ready("format.jfif")

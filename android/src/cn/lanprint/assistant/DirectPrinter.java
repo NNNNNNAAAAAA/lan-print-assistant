@@ -136,11 +136,11 @@ public final class DirectPrinter {
     /** Offline preparation hook. The caller owns and must delete the returned private spool. */
     public static File createPostScript(File pdf, String pages, int copies, String paper,
             String duplex, Progress callback) throws Exception {
-        return createPostScript(pdf,pages,copies,paper,duplex,callback,true,false);
+        return createPostScript(pdf,pages,copies,paper,duplex,callback,true,false,PageEdits.NONE);
     }
 
     static File createPostScript(File pdf, String pages, int copies, String paper,
-            String duplex, Progress callback, boolean raw, boolean test) throws Exception {
+            String duplex, Progress callback, boolean raw, boolean test, PageEdits edits) throws Exception {
         if (copies < 1 || copies > 99) throw new IllegalArgumentException("份数必须是 1 至 99。");
         int[] size = paperSize(paper);
         int duplexMode = duplexMode(duplex);
@@ -149,7 +149,7 @@ public final class DirectPrinter {
         boolean completed = false;
         try {
             progress(callback, "正在本机生成灰度打印数据…");
-            writePostScript(pdf, spool, selected, copies, size, duplexMode, callback, raw, test);
+            writePostScript(pdf, spool, selected, copies, size, duplexMode, callback, raw, test, edits);
             completed = true;
             return spool;
         } finally {
@@ -210,7 +210,7 @@ public final class DirectPrinter {
     }
 
     private static void writePostScript(File pdf, File spool, int[] selected, int copies,
-            int[] size, int duplex, Progress callback, boolean raw, boolean test) throws Exception {
+            int[] size, int duplex, Progress callback, boolean raw, boolean test, PageEdits edits) throws Exception {
         try (ParcelFileDescriptor descriptor = ParcelFileDescriptor.open(pdf,
                 ParcelFileDescriptor.MODE_READ_ONLY);
              PdfRenderer renderer = new PdfRenderer(descriptor);
@@ -242,22 +242,23 @@ public final class DirectPrinter {
                 Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
                 try {
                     bitmap.eraseColor(Color.WHITE);
-                    try (PdfRenderer.Page page = renderer.openPage(sourcePage)) {
-                        float normal = test ? 1f : Math.min(1f, Math.min((size[0] - 36f) / page.getWidth(),
-                                (size[1] - 36f) / page.getHeight()));
-                        float rotated = Math.min(1f, Math.min((size[0] - 36f) / page.getHeight(),
-                                (size[1] - 36f) / page.getWidth()));
+                    try (PdfRenderer.Page original = renderer.openPage(sourcePage)) {
+                        PageEdits.Page page=edits.bind(original);
+                        float normal = test ? 1f : Math.min(1f, Math.min((size[0] - 36f) / page.width,
+                                (size[1] - 36f) / page.height));
+                        float rotated = Math.min(1f, Math.min((size[0] - 36f) / page.height,
+                                (size[1] - 36f) / page.width));
                         Matrix matrix = new Matrix();
-                        if (rotated > normal + 0.0001f) {
+                        if (!page.manualRotation && rotated > normal + 0.0001f) {
                             float scale = (float) density * rotated;
-                            float dx = (width - page.getHeight() * scale) / 2f;
-                            float dy = (height - page.getWidth() * scale) / 2f;
-                            matrix.setValues(new float[] {0, -scale, dx + page.getHeight() * scale,
+                            float dx = (width - page.height * scale) / 2f;
+                            float dy = (height - page.width * scale) / 2f;
+                            matrix.setValues(new float[] {0, -scale, dx + page.height * scale,
                                     scale, 0, dy, 0, 0, 1});
                         } else {
                             float scale = (float) density * normal;
-                            matrix.setValues(new float[] {scale, 0, (width - page.getWidth() * scale) / 2f,
-                                    0, scale, (height - page.getHeight() * scale) / 2f, 0, 0, 1});
+                            matrix.setValues(new float[] {scale, 0, (width - page.width * scale) / 2f,
+                                    0, scale, (height - page.height * scale) / 2f, 0, 0, 1});
                         }
                         page.render(bitmap, null, matrix, PdfRenderer.Page.RENDER_MODE_FOR_PRINT);
                     }

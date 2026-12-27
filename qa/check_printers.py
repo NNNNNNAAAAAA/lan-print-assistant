@@ -7,7 +7,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pypdfium2 as pdfium
-from check_formats import assert_emulator, fixtures, show
+from check_formats import assert_emulator, cached, fixtures, show
 from check_office import app, nodes, run, screen, out
 
 PORT = 19187
@@ -63,7 +63,7 @@ def find(text, scroll=False, wait=2):
     for _ in range(9 if scroll else wait):
         ui=nodes()
         for n in ui:
-            if n.get("text")==text and n.get("enabled")=="true":
+            if text in (n.get("text"), n.get("content-desc")) and n.get("enabled")=="true":
                 return n
         if scroll:
             swipe()
@@ -104,6 +104,7 @@ def main():
             assert queries and not CAPTURES
             show(fixtures(),"application/pdf")
             approve()
+            tap(find("打印设置",True))
             find("页码（留空打印全部）",True)
             field(0,"2")
             # Saved color and duplex choices persist between emulator runs.
@@ -134,7 +135,13 @@ def main():
             screen("ipp-result")
             tap(find("知道了"))
             print("PASS IPP manual detection, selection, approval, only green page 2 and one job")
-            tap(find("打印"))
+            # Use all pages so a shortcut copying the unedited PDF would be detected.
+            show(fixtures(),"application/pdf")
+            tap(find("下一页"))
+            tap(find("裁切与旋转"))
+            tap(find("右转"))
+            tap(find("应用并预览"))
+            find("第 2 页 · 旋转 90°")
             approve()
             tap(find("使用系统打印",True))
             for _ in range(6):
@@ -144,9 +151,16 @@ def main():
             else:
                 raise AssertionError("Android print spooler did not open")
             screen("system-chooser")
+            snapshot=pdfium.PdfDocument(cached("lanprint-pages-"))
+            assert len(snapshot)==3
+            assert [snapshot[i].get_size() for i in range(3)]==[(595,842),(842,595),(595,842)]
+            for i in range(3):
+                color=snapshot[i].render().to_pil().getpixel((290,280))
+                assert color[i]>220 and sum(color)<300
+            snapshot.close()
             run("shell","input","keyevent","KEYCODE_BACK")
             assert len(CAPTURES)==1
-            print("PASS Android print chooser opened and canceled without another submission")
+            print("PASS Android print chooser received all three pages with only page 2 rotated, canceled without another submission")
         finally:
             run("reverse","--remove",f"tcp:{PORT}")
             server.shutdown()

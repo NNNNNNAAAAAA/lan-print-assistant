@@ -38,7 +38,7 @@ final class Formats {
         if (table(e)) return "首行作为表头，跨页重复。宽表会按列拆页，请核对列数与分页。";
         if (e.equals("tif") || e.equals("tiff")) return "多页 TIFF · 请核对页数和方向。";
         if (e.equals("gif") || e.equals("webp") || e.equals("avif")) return "动态图仅打印首帧。请核对裁剪范围和方向。";
-        return office ? "本机排版可能有差异。请核对中文、分页和表格打印区域。" : "文件在手机本地处理。请检查内容、分页和方向。";
+        return office ? "排版可能有差异，请核对中文、分页和打印区域。" : "文件在手机本地处理。请检查内容、分页和方向。";
     }
 
     // Work on a private copy only. Text-only Markdown never needs image or HTML imports.

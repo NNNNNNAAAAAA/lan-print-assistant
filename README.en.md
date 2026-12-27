@@ -8,21 +8,23 @@ Preview and print Word, Excel, PowerPoint, PDF, Markdown, tables, text files and
 
 ## Download and install
 
-Use an ARM phone running Android 8.0 or later. The interface in 0.6.1 is in Simplified Chinese. Both APKs have the same features. Install just one.
+Use an ARM phone running Android 8.0 or later. The interface is in Simplified Chinese. Both APKs have the same features. Install just one.
+
+Version 0.7.0 adds full-page cropping and rotation. You can install over 0.6.1 and keep the printers and preferences saved in the app.
 
 | APK | Size | Which one to choose |
 | --- | ---: | --- |
-| [Download ARM64](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.6.1/LAN-Print-Assistant-0.6.1-arm64.apk) | 76.6 MiB | Recommended for most recent Android phones |
-| [Download universal ARM](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.6.1/LAN-Print-Assistant-0.6.1-mobile.apk) | 139.2 MiB | Supports 32-bit and 64-bit ARM. Choose this if unsure |
+| [Download ARM64](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.7.0/LAN-Print-Assistant-0.7.0-arm64.apk) | 76.6 MiB | Recommended for most recent Android phones |
+| [Download universal ARM](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/download/v0.7.0/LAN-Print-Assistant-0.7.0-mobile.apk) | 139.2 MiB | Supports 32-bit and 64-bit ARM. Choose this if unsure |
 
-The package name is `cn.lanprint.assistant`. Finish active print jobs before upgrading. The [release notes](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/tag/v0.6.1) include SHA-256 checksums for both files.
+The package name is `cn.lanprint.assistant`. Finish active print jobs before upgrading. The [release notes](https://github.com/NNNNNNAAAAAA/lan-print-assistant/releases/tag/v0.7.0) include SHA-256 checksums for both files.
 
 ## Print your first page
 
 1. Connect the phone to the printer’s network. Tap **管理打印机** (Manage printers). Check the model, address and queue before selecting a discovered printer. You can also choose **使用系统打印** (Use system printing) after previewing the file.
 2. Tap **选择手机文件** (Choose a file), or share a file from a file manager, photo gallery or messaging app.
-3. Check the preview. Jump to a page or zoom in with **全屏放大**. Fonts, graphics, page breaks and Excel print areas can differ from the desktop version. If the layout changes, try a PDF exported from the original application.
-4. Check **已检查预览，确认排版和打印范围** to approve the layout and page range. For a test, enter `1` in the page field, choose one copy and single-sided printing, and check the printer, paper and color settings. Tap **确认并打印** and confirm the destination. Enter `1,3-5` to print a range or leave the field blank for all pages.
+3. Tap the page for a full-screen preview. Double-tap to zoom in or reset. Use the arrows to turn pages and tap the page number to jump. Check fonts, graphics, page breaks and Excel print areas. If the layout differs from the original, try a PDF exported from the original application.
+4. Tap the settings summary below the printer to choose pages, copies, paper, color and duplex. Enter `1,3-5` for selected pages or leave the field blank for all pages. For a test, select page 1, one copy and single-sided printing. Check **已检查预览，确认排版和打印范围**, tap **确认并打印** and confirm the destination.
 5. Check **任务** (Jobs) and the printer’s output tray. An accepted job may still be queued. If the connection drops or the reply is unclear, the app does not automatically resubmit. Check the printer before trying again.
 
 ## Supported files
@@ -38,7 +40,14 @@ The package name is `cn.lanprint.assistant`. Finish active print jobs before upg
 | Photos | JPEG, JFIF, PNG, WebP, BMP and GIF. HEIC, HEIF and AVIF require a compatible system decoder. Animations print the first frame |
 | 2D DXF (experimental) | For reference only. Scale is unreliable and lines, borders, layers or annotations can be lost. DWG is unsupported. For engineering drawings, export a PDF from CAD and verify the printed dimensions |
 
-**Photo layout**　Long-press in the file picker to select multiple pictures or share up to 12 photos from your gallery. Tap **裁剪、旋转与拼版**. Switch photos with **上张** and **下张**, drag corners to crop or drag inside to reposition. Place 1, 2, 4, 6 or 9 photos per sheet. Fit preserves the entire crop and fill trims edges. Both preserve proportions and page margins. Tap **应用并预览** and review the new page range. Originals stay unchanged.
+## Crop and rotate
+
+- Tap **裁切与旋转** in either preview. Drag an edge or corner to crop, drag inside to reposition or pinch to zoom. **左转** and **右转** rotate by 90° per tap. **还原** resets the crop and angle.
+- Edits apply to the current page by default. On documents with multiple pages, **应用到全部** replaces previous edits on other pages with the same relative crop and angle. Check mixed portrait and landscape pages individually.
+- Tap **应用并预览**, review the result and confirm again. Back and Close discard pending changes. Edits affect the current preview and print job only. Source files remain unchanged. Regenerating a document or rebuilding a collage clears whole-page edits.
+- Office layout runs on the phone before editing. Cropping preserves pagination and spreadsheet print areas. Printing an edited document may rasterize the selected pages. For Android system printing, the chosen print service controls final scaling and orientation.
+
+**Photo layout**　Select or share up to 12 images. Use **裁切与旋转** for a single photo. For several photos, tap **逐张编辑与拼版** and switch with **上张** and **下张**. Place 1, 2, 4, 6 or 9 photos per sheet. Fit preserves the entire crop and fill trims edges. With multiple photos per sheet, you can also crop and rotate the assembled page.
 
 Select one document or a group of photos up to 100 MiB total. Text, Markdown, CSV and TSV accept UTF-8, UTF-16 with BOM or GB18030 and have a 2 MiB limit. Plain text, CSV and TSV allow up to 500 pages. Delimited tables allow up to 10,000 rows, 128 columns and 50,000 cells. Split very tall rows. DXF is limited to 20 MiB. Encrypted files are unsupported.
 
@@ -58,7 +67,7 @@ Select one document or a group of photos up to 100 MiB total. Text, Markdown, CS
 
 ## Print a test page at the selected size
 
-Tap **打印测试页** (Print test page) on the printer card in Print or Settings. No file is required. The current document stays open. Direct submission requires confirmation and sends one single-sided copy regardless of the document range and copies. Check Tasks after sending.
+Tap **打印测试页** (Print test page) on the printer card on the home screen or in Settings. While previewing a document, open the top-right menu. No file is required. The current document stays open. Direct submission requires confirmation and sends one single-sided copy regardless of the document range and copies. Check Tasks after sending.
 
 - **Standard printers** start with the current or preferred supported paper. Select A4, A5, A3, Letter, Legal or 4×6 inches as available. Inspect the 10 mm border inset, centre mark, text, grey or colour patches and ruler. The ruler measures 50 mm on 4×6 and 100 mm on the other sheets. Check the device default if IPP does not report media.
 - **Bluetooth labels** use the saved width, height, margin and gap in the feed orientation. Ticks are 1 mm apart with longer marks every 5 mm. Very small printable areas show only the frame and centre mark.

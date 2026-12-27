@@ -2,12 +2,17 @@ package cn.lanprint.assistant;
 
 import android.app.Instrumentation;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.pdf.PdfDocument;
+import android.graphics.pdf.PdfRenderer;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
 import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -44,11 +49,13 @@ public class ProtocolProbe extends Instrumentation {
     private Context context;
     private boolean testNsd;
     private boolean testPhotos;
+    private boolean onlyEdits;
 
     @Override public void onCreate(Bundle args) {
         super.onCreate(args);
         testNsd = "true".equals(args.getString("nsd"));
         testPhotos = "true".equals(args.getString("photos"));
+        onlyEdits = "true".equals(args.getString("edits"));
         start();
     }
 
@@ -70,6 +77,9 @@ public class ProtocolProbe extends Instrumentation {
                 exerciseNsd();
                 report.putString("result","PASS NSD");
             } else {
+                pageEdits();
+                report.putString("edits","PASS page crops, rotations, clipping, state, labels and edited jobs");
+                if(onlyEdits) { finish(-1,report);return; }
                 pdf = sample();
                 testPages();
                 report.putString("testPages","PASS 6 paper sizes, 6 labels and 7 IPP formats");
@@ -87,6 +97,85 @@ public class ProtocolProbe extends Instrumentation {
             report.putString("failure",android.util.Log.getStackTraceString(t));
             finish(0,report);
         }
+    }
+
+    private void pageEdits() throws Exception {
+        File original=new File(dir,"edit-source.pdf");
+        PdfDocument doc=new PdfDocument();
+        try(FileOutputStream file=new FileOutputStream(original)) {
+            PdfDocument.Page first=doc.startPage(new PdfDocument.PageInfo.Builder(400,600,1).create());
+            // Discard the black border and right half. The retained left strip has two colors.
+            first.getCanvas().drawColor(Color.BLACK);
+            Paint paint=new Paint();
+            paint.setColor(Color.RED);
+            first.getCanvas().drawRect(20,60,180,300,paint);
+            paint.setColor(Color.CYAN);
+            first.getCanvas().drawRect(20,300,180,540,paint);
+            doc.finishPage(first);
+            PdfDocument.Page second=doc.startPage(new PdfDocument.PageInfo.Builder(500,400,2).create());
+            second.getCanvas().drawColor(Color.GREEN);
+            doc.finishPage(second);
+            doc.writeTo(file);
+        } finally {doc.close();}
+        byte[] source=Files.readAllBytes(original.toPath());
+        PageEdits.Frame crop=new PageEdits.Frame(0,new RectF(.05f,.1f,.45f,.9f));
+        PageEdits.Frame right=crop.turn(true);
+        require(right.turn(false).same(crop)&&right.turn(true).turn(true).turn(true).same(crop),"rotation inverse");
+        PageEdits all=PageEdits.NONE.with(0,right,true);
+        PageEdits edits=PageEdits.load(all.with(1,PageEdits.Frame.ORIGINAL,false).save());
+        require(all.at(1).same(right)&&edits.at(0).same(right)&&!edits.at(1).edited(),"saved overrides");
+        require(!edits.includesEdits(new int[]{1})&&edits.includesEdits(new int[]{0,1}),"selected edits");
+        require(!edits.with(0,PageEdits.Frame.ORIGINAL,true).any(),"reset all");
+        try(ParcelFileDescriptor fd=ParcelFileDescriptor.open(original,ParcelFileDescriptor.MODE_READ_ONLY);
+            PdfRenderer renderer=new PdfRenderer(fd);PdfRenderer.Page page=renderer.openPage(0)) {
+            PhotoLayout photo=new PhotoLayout(original);
+            photo.turns[0]=1;
+            PageEdits snapshot=PageEdits.NONE.forPrint(photo);
+            photo.turns[0]=0;
+            PageEdits.Page oriented=snapshot.bind(page);
+            require(oriented.manualRotation&&oriented.width==400&&oriented.height==600
+                    &&!snapshot.any(),"retain existing photo orientation without a second rotation");
+            for(int i=0;i<4;i++) {
+                PageEdits.Page placed=PageEdits.NONE.with(0,crop,false).bind(page);
+                boolean side=(i%2)==1;
+                require(placed.width==(side?600:200)&&placed.height==(side?200:600),"cropped page size");
+                Bitmap image=Bitmap.createBitmap(placed.width+100,placed.height+100,Bitmap.Config.ARGB_8888);
+                try {
+                    Matrix offset=new Matrix();
+                    offset.setTranslate(50,50);
+                    image.eraseColor(Color.WHITE);
+                    placed.render(image,null,offset,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                    int a=image.getPixel(50+placed.width/4,50+placed.height/4);
+                    int b=image.getPixel(50+3*placed.width/4,50+3*placed.height/4);
+                    boolean redFirst=i==0||i==3;
+                    require(a==(redFirst?Color.RED:Color.CYAN)&&b==(redFirst?Color.CYAN:Color.RED),"rotation "+i);
+                    require(image.getPixel(40,100)==Color.WHITE&&image.getPixel(60,40)==Color.WHITE
+                            &&image.getPixel(placed.width+60,100)==Color.WHITE
+                            &&image.getPixel(60,placed.height+60)==Color.WHITE,"clipping "+i);
+                } finally {image.recycle();}
+                crop=crop.turn(true);
+            }
+        }
+        LabelSpec spec=new LabelSpec(LabelSpec.MOBILE,500,300,0,10,0,false);
+        Bitmap label=ThermalRaster.render(original,0,spec,null,null,edits).preview();
+        try {
+            int w=label.getWidth(),h=label.getHeight();
+            require(label.getPixel(w/4,h/2)==Color.WHITE && label.getPixel(3*w/4,h/2)==Color.BLACK
+                    &&label.getPixel(w/2,h/8)==Color.WHITE,"label clipping");
+        } finally {label.recycle();}
+        for(String format:new String[]{Printer.PDF,Printer.JPEG,Printer.PWG,Printer.URF,Printer.PS,Printer.PCL5,Printer.PCL6}) {
+            try(Fake printer=new Fake(format,"ok",false)) {
+                Printer target=printer.identify();
+                String range=Printer.JPEG.equals(format)?"1":"";
+                DirectPrinter.Result result=PrintRoute.print(original,target,options,range,2,"A4","long-edge",
+                        target.color(),m->{},false,edits);
+                require(result.state.equals("submitted_unconfirmed")&&printer.jobs==1&&printer.problem==null
+                        &&printer.last!=null&&!Arrays.equals(printer.last,source),"edited job "+format);
+                Files.write(new File(dir,"edited-"+Printer.language(format).replaceAll("[^A-Za-z0-9]","")+".bin")
+                        .toPath(),printer.last);
+            }
+        }
+        require(Arrays.equals(source,Files.readAllBytes(original.toPath())),"unchanged source");
     }
 
     private void photoSelection() throws Exception {

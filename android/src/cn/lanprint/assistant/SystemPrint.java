@@ -41,15 +41,15 @@ final class SystemPrint extends PrintDocumentAdapter {
     private final String name;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
-    SystemPrint(File source, String title, int[] pages, int total) throws Exception {
+    SystemPrint(File source, String title, int[] pages, int total, PageEdits edits) throws Exception {
         test=testColor=false;
         this.name = Printer.label(title,"文档") + (title.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf") ? "" : ".pdf");
         this.count = pages.length;
-        if (count == total) {
+        if (count == total && !edits.includesEdits(pages)) {
             snapshot = File.createTempFile("lanprint-system-",".pdf",source.getParentFile());
             try { Files.copy(source.toPath(),snapshot.toPath(), StandardCopyOption.REPLACE_EXISTING); }
             catch (Exception e) { snapshot.delete(); throw e; }
-        } else snapshot = PageOutput.selected(source,pages,true,false,msg -> { });
+        } else snapshot = PageOutput.selected(source,pages,true,false,msg -> { },edits);
         ACTIVE.incrementAndGet();
     }
 
@@ -124,7 +124,7 @@ final class SystemPrint extends PrintDocumentAdapter {
                     if (selected.size() < count) {
                         int[] ids = new int[selected.size()];
                         for (int i=0; i<ids.length; i++) ids[i] = selected.get(i);
-                        partial = PageOutput.selected(snapshot,ids,true,false,msg -> signal.throwIfCanceled());
+                        partial = PageOutput.selected(snapshot,ids,true,false,msg -> signal.throwIfCanceled(),PageEdits.NONE);
                     }
                     try (FileInputStream in = new FileInputStream(partial == null ? snapshot : partial)) {
                         byte[] data = new byte[65536];

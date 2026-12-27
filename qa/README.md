@@ -9,7 +9,7 @@ Use a Python installation with python-docx, openpyxl, python-pptx, pypdf, pypdfi
 ## Running the checks
 
 1. Run `generate-fixtures.py` with Python. It creates the synthetic fixtures locally.
-2. Run `start-emulator.ps1` to launch a new, hidden Android 35 x86_64 AVD on port 5584. Its disk, logs and Android home live only in this QA folder. The launcher blocks DNS and uses an unreachable local HTTP proxy; preparation additionally disables networking in Android. The optional service-discovery probe uses the emulator's isolated virtual Wi-Fi only.
+2. Run `start-emulator.ps1` to launch a hidden Android 35 x86_64 AVD on port 5584. The default renderer is SwiftShader. On a host with GPU acceleration, use `-Gpu host` to reduce software rendering overhead. Its disk, logs and Android home live only in this QA folder. The launcher blocks DNS and uses an unreachable local HTTP proxy. Preparation also disables networking in Android. The optional service discovery probe uses the emulator's isolated virtual Wi-Fi only.
 3. Once booted, run `prepare-emulator.ps1`. It targets only `emulator-5584`, sets airplane mode and disables Wi-Fi/data, pushes the synthetic files into Download/lanprint-qa, then registers ordinary MediaStore content URIs in `emulator-fixtures.json`.
 4. After the application is built, install only onto this emulator with `qa-adb.ps1 install -r <local-apk>`. No install command is issued by these helpers.
 5. Run `open-fixture.ps1 docx`, `open-fixture.ps1 xlsx` or `open-fixture.ps1 pptx`. These commands issue ACTION_VIEW to `cn.lanprint.assistant/.MainActivity` with a read URI grant. They open/import only and never press print or submit.
@@ -45,3 +45,9 @@ The default ProtocolProbe run uses synthetic PDF pages and a cropped image to ve
 ## Test page checks for 0.6.1
 
 ProtocolProbe checks single-page geometry for all six supported paper sizes and exercises A5 through seven local IPP document formats. Six label configurations cover edge marks, centre, margins, white padding, gap and single-copy TSPL framing. The test only uses a loopback queue and in-memory label streams. Measure the ruler, alignment and feeding separately on physical equipment.
+
+## Page editing checks for 0.7.0
+
+- Run `check_page_edits.py` on the offline 720 × 1600 AVD. It tests cancellation, corner and edge drags, moving a selection, rotation, confirmation reset, per-page overrides, apply-all, restore and original PDF bytes.
+- Run the default ProtocolProbe followed by `verify_output.py` with an optional GhostPCL path. Use `-e edits true` for the instrumentation edit checks alone. The fixture has a black border, cyan and red areas, and an untouched green second page. All four rotations, crop clipping, state persistence and the one-bit label preview run on Android. The Python decoder inspects both pages of the edited PDF and the pixels of the captured JPEG, PWG Raster, URF and PostScript jobs. GhostPCL adds PCL 5 and PCL XL decoding.
+- Use `check_extended.py graphics` for photo rotation and crop. Use `check_preview.py` after opening the synthetic presentation to check pagination, approval reset and full-screen controls.

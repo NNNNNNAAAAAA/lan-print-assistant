@@ -8,13 +8,12 @@ def tap(element):
 
 def find(text):
     for node in nodes():
-        if node.get("text")==text and node.get("enabled")=="true":
+        if text in (node.get("text"),node.get("content-desc")) and node.get("enabled")=="true":
             return node
     raise AssertionError("Missing or unavailable "+text)
 
 assert run("shell","settings","get","global","airplane_mode_on")=="1"
 assert find("qa-two-slides.pptx") is not None
-run("shell","input","swipe","400","1310","400","352","425")
 review = "已检查预览，确认排版和打印范围"
 assert find(review).get("checked")=="false"
 tap(find(review))

@@ -19,6 +19,14 @@ final class PhotoLayout {
     boolean fill;
 
     PhotoLayout(File file) { this(Collections.singletonList(file)); }
+    boolean sameLayout(PhotoLayout original) {
+        if(layout!=original.layout||fill!=original.fill||!Arrays.equals(turns,original.turns))return false;
+        for(int i=0;i<files.size();i++){
+            PageEdits.Frame frame=new PageEdits.Frame(turns[i],crops.get(i));
+            if(!frame.same(new PageEdits.Frame(original.turns[i],original.crops.get(i))))return false;
+        }
+        return true;
+    }
     PhotoLayout(List<File> input) {
         files.addAll(input);
         for(File f:files) crops.add(new RectF(0,0,1,1));
@@ -53,9 +61,12 @@ final class PhotoLayout {
     }
 
     Bitmap decode(int i,long limit) throws IOException {
+        return decode(i,limit,turns[i]);
+    }
+
+    Bitmap decode(int i,long limit,int rotation) throws IOException {
         File source=files.get(i);
         if (!source.isFile()) throw new IOException("第 "+(i+1)+" 张照片已被清理，请重新选择。");
-        int rotation=turns[i];
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(source.getAbsolutePath(), bounds);

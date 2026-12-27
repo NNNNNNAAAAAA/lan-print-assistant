@@ -18,12 +18,12 @@ import java.util.Locale;
 final class PageOutput {
     private static final long LIMIT = 512L * 1024 * 1024;
 
-    private static Matrix fit(PdfRenderer.Page page, int width, int height, int margin, int flipX, int flipY) {
-        float w = page.getWidth(), h = page.getHeight();
+    private static Matrix fit(PageEdits.Page page, int width, int height, int margin, int flipX, int flipY) {
+        float w = page.width, h = page.height;
         float normal = Math.min((width-2f*margin)/w,(height-2f*margin)/h);
         float rotated = Math.min((width-2f*margin)/h,(height-2f*margin)/w);
         Matrix m = new Matrix();
-        if (rotated > normal + 0.0001f) {
+        if (!page.manualRotation && rotated > normal + 0.0001f) {
             m.setValues(new float[]{0,-rotated,(width + h*rotated)/2,rotated,0,(height-w*rotated)/2,0,0,1});
         } else {
             m.setValues(new float[]{normal,0,(width-w*normal)/2,0,normal,(height-h*normal)/2,0,0,1});
@@ -38,7 +38,7 @@ final class PageOutput {
     }
 
     static File raster(File pdf, Printer p, int[] pages, int copies, int paper, int side, boolean color,
-            int band, DirectPrinter.Progress progress, boolean test) throws Exception {
+            int band, DirectPrinter.Progress progress, boolean test, PageEdits edits) throws Exception {
         File spool = File.createTempFile("lanprint-raster-",".bin",pdf.getParentFile());
         boolean complete = false;
         int pad = side != 0 && pages.length % 2 == 1 ? 1 : 0;
@@ -67,13 +67,14 @@ final class PageOutput {
                         progress.update(label);
                         int[] flip = {1,1};
                         if (mobile != null) flip = mobile.page(i); else legacy.page(i);
-                        try (PdfRenderer.Page page = blank ? null : renderer.openPage(pages[pos])) {
+                        try (PdfRenderer.Page original = blank ? null : renderer.openPage(pages[pos])) {
+                            PageEdits.Page page = blank ? null : edits.bind(original);
                             Matrix fit = blank ? null : fit(page,width,height,margin,flip[0],flip[1]);
                             if(test&&!blank){
                                 // Test artwork already has a 10 mm inset. Keep its physical scale even
                                 // on a PCL 5 canvas that omits the unprintable left and right strips.
                                 int[] full=mobile==null?size:MobileRaster.dimensions(paper,mobile.dpi);
-                                fit.setScale(full[0]/(float)page.getWidth(),full[1]/(float)page.getHeight());
+                                fit.setScale(full[0]/(float)page.width,full[1]/(float)page.height);
                                 fit.postTranslate((width-full[0])/2f,0);
                             }
                             for (int top=0; top<height; top+=band) {
@@ -110,7 +111,7 @@ final class PageOutput {
     }
 
     /** Only selected pages are ever included. Write each JPEG and PDF object straight to disk. */
-    static File selected(File pdf, int[] pages, boolean color, boolean jpegOnly, DirectPrinter.Progress progress) throws Exception {
+    static File selected(File pdf, int[] pages, boolean color, boolean jpegOnly, DirectPrinter.Progress progress, PageEdits edits) throws Exception {
         if (jpegOnly && pages.length != 1) throw new IOException("这台打印机仅接收单张 JPEG，请选择一页或用系统打印。");
         File spool = File.createTempFile("lanprint-pages-",jpegOnly ? ".jpg" : ".pdf",pdf.getParentFile());
         boolean complete = false;
@@ -131,8 +132,9 @@ final class PageOutput {
                 }
                 for (int i=0; i<pages.length; i++) {
                     progress.update("正在准备第 " + (pages[i]+1) + " 页…");
-                    try (PdfRenderer.Page page = renderer.openPage(pages[i])) {
-                        int w = page.getWidth(), h = page.getHeight();
+                    try (PdfRenderer.Page original = renderer.openPage(pages[i])) {
+                        PageEdits.Page page=edits.bind(original);
+                        int w = page.width, h = page.height;
                         double scale = Math.min(3.0,Math.min(4096.0/Math.max(w,h),Math.sqrt(6500000.0/w/h)));
                         int width = Math.max(1,(int)Math.round(w*scale)), height = Math.max(1,(int)Math.round(h*scale));
                         Bitmap bitmap = Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);

@@ -1,4 +1,4 @@
-param([int]$Port=5584)
+param([int]$Port=5584, [ValidateSet('swiftshader','auto','host','software','swangle')][string]$Gpu='swiftshader')
 $ErrorActionPreference='Stop'
 if ($Port -ne 5584) { throw 'This QA helper is restricted to the isolated emulator-5584.' }
 . (Join-Path $PSScriptRoot 'qa-sdk.ps1')
@@ -32,7 +32,7 @@ hw.lcd.width=720
 hw.lcd.height=1600
 hw.lcd.density=320
 hw.gpu.enabled=yes
-hw.gpu.mode=swiftshader
+hw.gpu.mode=__QA_GPU__
 hw.audioInput=no
 hw.audioOutput=no
 hw.camera.back=none
@@ -47,7 +47,7 @@ showDeviceFrame=no
 vm.heapSize=256M
 fastboot.forceColdBoot=yes
 '@
-$qaConfig=$qaConfig.Replace('__QA_SYSTEM_IMAGE__',($qaImage.Replace('\','/')+'/'))
+$qaConfig=$qaConfig.Replace('__QA_SYSTEM_IMAGE__',($qaImage.Replace('\','/')+'/')).Replace('__QA_GPU__',$Gpu)
 [IO.File]::WriteAllText((Join-Path $qaAvd 'config.ini'),$qaConfig,[Text.UTF8Encoding]::new($false))
 [IO.File]::WriteAllText((Join-Path $qaAvdRoot 'lanprint_office_35.ini'),('avd.ini.encoding=UTF-8'+[Environment]::NewLine+'path='+$qaAvd+[Environment]::NewLine+'target=android-35'+[Environment]::NewLine),[Text.UTF8Encoding]::new($false))
 $env:ANDROID_AVD_HOME=$qaAvdRoot
@@ -55,7 +55,7 @@ $env:ANDROID_USER_HOME=$qaUserHome
 $env:ANDROID_HOME=$qaSdk
 $env:ANDROID_SDK_ROOT=$qaSdk
 $qaArgs=@('-avd','lanprint_office_35','-port','5584','-no-window','-no-audio',
- '-no-snapshot','-no-boot-anim','-gpu','swiftshader','-feature','-Vulkan',
+ '-no-snapshot','-no-boot-anim','-gpu',$Gpu,'-feature','-Vulkan',
  '-dns-server','127.0.0.1','-http-proxy','http://127.0.0.1:9')
 $qaProcess=Start-Process -FilePath (Join-Path $qaSdk 'emulator\emulator.exe') -ArgumentList $qaArgs -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $qaLogs 'emulator.stdout.log') -RedirectStandardError (Join-Path $qaLogs 'emulator.stderr.log')
 $qaProcess.Id | Set-Content -LiteralPath (Join-Path $qaLogs 'emulator-launcher.pid') -Encoding ascii

@@ -24,6 +24,13 @@ final class PrintRoute {
     static synchronized DirectPrinter.Result print(File pdf, Printer selected, PrintOptions settings,
             String range, int copies, String paper, String duplex, boolean color, DirectPrinter.Progress progress,
             boolean test) throws Exception {
+        return print(pdf,selected,settings,range,copies,paper,duplex,color,progress,test,PageEdits.NONE);
+    }
+
+    static synchronized DirectPrinter.Result print(File pdf, Printer selected, PrintOptions settings,
+            String range, int copies, String paper, String duplex, boolean color, DirectPrinter.Progress progress,
+            boolean test, PageEdits edits) throws Exception {
+        if (test && edits.any()) throw new IOException("测试页不能带有文档编辑");
         int pageCount = DirectPrinter.pageCount(pdf);
         int[] pages = DirectPrinter.parsePages(range,pageCount);
         int medium = Arrays.asList(Printer.PAPERS).indexOf(paper);
@@ -47,15 +54,16 @@ final class PrintRoute {
                 case Printer.PDF:
                     boolean monoCommand = p.has("print-color-mode-supported","monochrome")
                             || p.has("print-color-mode-supported","auto-monochrome");
-                    if (pages.length == pageCount && (color || monoCommand || "false".equals(p.first("color-supported"))))
+                    if (pages.length == pageCount && !edits.includesEdits(pages)
+                            && (color || monoCommand || "false".equals(p.first("color-supported"))))
                         data = pdf;
-                    else data = PageOutput.selected(pdf,pages,color,false,progress);
+                    else data = PageOutput.selected(pdf,pages,color,false,progress,edits);
                     break;
-                case Printer.JPEG: data = PageOutput.selected(pdf,pages,color,true,progress); break;
+                case Printer.JPEG: data = PageOutput.selected(pdf,pages,color,true,progress,edits); break;
                 case Printer.PWG: case Printer.URF: case Printer.PCL5: case Printer.PCL6:
-                    data = PageOutput.raster(pdf,p,pages,localCopies,medium,side,color,settings.band,progress,test); break;
+                    data = PageOutput.raster(pdf,p,pages,localCopies,medium,side,color,settings.band,progress,test,edits); break;
                 case Printer.PS:
-                    data = DirectPrinter.createPostScript(pdf,range,localCopies,paper,duplex,progress,!p.isIpp(),test); break;
+                    data = DirectPrinter.createPostScript(pdf,range,localCopies,paper,duplex,progress,!p.isIpp(),test,edits); break;
                 default: throw new IOException("未识别打印语言，请改用系统打印。");
             }
             progress.update("准备连接 " + p.address() + "…");
